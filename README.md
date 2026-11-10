@@ -1,8 +1,8 @@
 # Suit Shoot
 
 A port of the 2009 WinForms game Suit Shoot to C# on [Yak2D](https://www.nuget.org/packages/Yak2D) (with MiniAudioEx
-for audio). This first stage is the shell: the window, the fixed 60 Hz step and frame capture, over a black
-placeholder screen.
+for audio). So far it has the shell (the window, the fixed 60 Hz step and frame capture) and the sprite layer the
+2009 drawing goes through; there are no game screens yet, so the screen is black unless the smoke screen is on.
 
 ## Build and check
 
@@ -22,6 +22,11 @@ dotnet run --project src/SuitShoot
 
 The app can be started from any directory: it switches to its own output folder first, because Yak2D resolves its
 asset folders against the current directory.
+
+## Assets
+
+`assets/` holds the 2009 art (straight-alpha PNGs, described by `assets/manifest.json` from the art asset) and music
+(`assets/audio/*.wav`). The build copies it to the output folder as `assets/**`.
 
 ## Window
 
@@ -43,7 +48,7 @@ asset folders against the current directory.
 | `SUITSHOOT_SHOT_EXIT` | `1` | Exit once every listed tick has been written. |
 | `SUITSHOOT_AUTOCLICK_TICKS` | `t1,t2,…` | A left-button release at the window centre (game px 150, 255) on each listed step. |
 | `SUITSHOOT_INPUT_SCRIPT` | `tick:press\|release\|move=X/Y,…` | A scripted mouse track, e.g. `91:move=150/400,100:press,160:release`. Positions are in 300×510 game pixels, top-left origin. From the first move on, the scripted position replaces the real mouse. |
-| `SUITSHOOT_DEBUG` | `1` exactly | Reserved for the 2009 debug keys (decision O1), which later stages enable only with this set. Any other value is off. |
+| `SUITSHOOT_DEBUG` | `1` exactly | Reserved for the 2009 debug keys (decision O1), which later stages enable only with this set. It also shows the smoke screen: one card per texture, 2 s each, plus the frame, line and gradient-ellipse primitives. Any other value is off. |
 
 **Check mode:** setting any of `SUITSHOOT_SHOT_DIR`, `SUITSHOOT_SHOT_TICKS`, `SUITSHOOT_SHOT_EXIT`,
 `SUITSHOOT_AUTOCLICK_TICKS` or `SUITSHOOT_INPUT_SCRIPT` to a non-empty value keeps the window at 1× (300×510) and

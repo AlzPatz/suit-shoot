@@ -1,0 +1,210 @@
+using System.Numerics;
+using SuitShoot.Engine;
+
+namespace SuitShoot.Graphics;
+
+/// <summary>
+/// The 2009 GDI+ draw calls the port needs, in 300×510 game pixels (top-left origin, y down, rects anchored top-left
+/// like <c>Graphics.DrawImage</c>). Implemented by <see cref="SpriteBatch"/> and recorded by <see cref="StepDrawList"/>.
+/// </summary>
+public interface ISpriteDraw
+{
+    void DrawImage(string tex, float x, float y, float w, float h);
+
+    void DrawImage(string tex, Rect dest, Rect src);
+
+    void DrawFrame(string strip, int frame, float x, float y);
+
+    void FillRectangle(Argb colour, float x, float y, float w, float h);
+
+    void DrawLine(Argb colour, float x1, float y1, float x2, float y2);
+
+    void FillGradientEllipse(Argb centre, Argb surround, Rect rect);
+}
+
+/// <summary>One flushed draw; <see cref="Depth"/> is the assigned yak2d depth, unique and strictly decreasing.</summary>
+public abstract record DrawItem(float Depth);
+
+/// <summary>
+/// A textured quad. <see cref="Texture"/> is the yak2d texture name (<see cref="TextureTable.YakName"/>).
+/// Corners in the order 0 = TL, 1 = TR, 2 = BL, 3 = BR (indices 0,1,2,2,1,3), positions in yak2d screen units,
+/// UVs top-left origin.
+/// </summary>
+public sealed record SpriteQuad(string Texture, Vector2[] Positions, Vector2[] TexCoords, Tint Tint, float Depth)
+    : DrawItem(Depth);
+
+/// <summary>An untextured shape with per-vertex colour (FillType.Coloured), positions in yak2d screen units.</summary>
+public sealed record ColouredShape(Vector2[] Positions, Tint[] Colours, int[] Indices, float Depth) : DrawItem(Depth);
+
+/// <summary>
+/// Collects one frame's draws and turns them into <see cref="DrawItem"/>s. Pure: no yak2d types. Every vertex
+/// position goes through <see cref="CoordinateHelper.GameToScreen(float, float)"/>.
+/// </summary>
+public sealed class SpriteBatch(TextureTable textures) : ISpriteDraw
+{
+    /// <summary>Rim vertices of the <see cref="FillGradientEllipse"/> triangle fan.</summary>
+    public const int RimVertices = 36;
+
+    private static readonly int[] QuadIndices = [0, 1, 2, 2, 1, 3];
+
+    private readonly List<DrawItem> _pending = [];
+
+    /// <summary>
+    /// <c>Graphics.DrawImage(Image, x, y, w, h)</c> (e.g. frmSuitShoot.cs:5501-5525, :5788, :5868): the resource's
+    /// region stretched into the rect. <paramref name="tex"/> is a resource name or a png name.
+    /// </summary>
+    public void DrawImage(string tex, float x, float y, float w, float h)
+    {
+        var region = textures.Resolve(tex);
+        AddQuad(region.Png, new Rect(x, y, w, h), new Rect(region.X, region.Y, region.W, region.H));
+    }
+
+    /// <summary>
+    /// <c>Graphics.DrawImage(Image, Rectangle dest, srcX, srcY, srcW, srcH, GraphicsUnit.Pixel)</c>, the background's
+    /// two-part blit (frmSuitShoot.cs:5145-5166). <paramref name="src"/> is in the resource's own pixels.
+    /// </summary>
+    public void DrawImage(string tex, Rect dest, Rect src)
+    {
+        var region = textures.Resolve(tex);
+        AddQuad(region.Png, dest, new Rect(region.X + src.X, region.Y + src.Y, src.W, src.H));
+    }
+
+    /// <summary>
+    /// Frame <paramref name="frame"/> of a horizontal strip (png path or base name), drawn 1:1 with its top-left at
+    /// (x, y): source rect (frame·frameWidth, 0, frameWidth, frameHeight).
+    /// </summary>
+    public void DrawFrame(string strip, int frame, float x, float y)
+    {
+        var image = textures.Image(strip);
+        AddQuad(
+            image.Png,
+            new Rect(x, y, image.FrameWidth, image.FrameHeight),
+            new Rect(frame * image.FrameWidth, 0, image.FrameWidth, image.FrameHeight));
+    }
+
+    /// <summary>
+    /// <c>Graphics.FillRectangle(SolidBrush, x, y, w, h)</c>: gauges, particles (frmSuitShoot.cs:7615, :7769) and fades
+    /// (:5035, :5116, :6054). Straight alpha.
+    /// </summary>
+    public void FillRectangle(Argb colour, float x, float y, float w, float h)
+    {
+        var tint = colour.ToTint();
+        _pending.Add(new ColouredShape(
+            [
+                CoordinateHelper.GameToScreen(x, y),
+                CoordinateHelper.GameToScreen(x + w, y),
+                CoordinateHelper.GameToScreen(x, y + h),
+                CoordinateHelper.GameToScreen(x + w, y + h),
+            ],
+            [tint, tint, tint, tint],
+            QuadIndices,
+            0f));
+    }
+
+    /// <summary>
+    /// <c>Graphics.DrawLine(Pen, x1, y1, x2, y2)</c> with a 1-px pen: a quad along the segment, its sides offset ±0.5
+    /// along the unit normal. A zero-length line draws nothing.
+    /// </summary>
+    public void DrawLine(Argb colour, float x1, float y1, float x2, float y2)
+    {
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var length = MathF.Sqrt((dx * dx) + (dy * dy));
+        if (!(length > 0f))
+        {
+            return;
+        }
+
+        var nx = -dy / length * 0.5f;
+        var ny = dx / length * 0.5f;
+        var tint = colour.ToTint();
+        _pending.Add(new ColouredShape(
+            [
+                CoordinateHelper.GameToScreen(x1 + nx, y1 + ny),
+                CoordinateHelper.GameToScreen(x2 + nx, y2 + ny),
+                CoordinateHelper.GameToScreen(x1 - nx, y1 - ny),
+                CoordinateHelper.GameToScreen(x2 - nx, y2 - ny),
+            ],
+            [tint, tint, tint, tint],
+            QuadIndices,
+            0f));
+    }
+
+    /// <summary>
+    /// The shield's <c>PathGradientBrush</c> (frmSuitShoot.cs:5568) over the ellipse path of :5566-5567, filled at
+    /// :5602 (the 2009 brush also had a 5-stop ColorBlend, :902-914 / :5588-5600; this is its two-colour form): a
+    /// triangle fan, vertex 0 at the rect centre in <paramref name="centre"/>, then <see cref="RimVertices"/> vertices
+    /// at angle 2πi/N on the ellipse (rx = W/2, ry = H/2) in <paramref name="surround"/>; triangle i is
+    /// (0, 1+i, 1+((i+1) mod N)). Colours interpolate per vertex (FillType.Coloured).
+    /// </summary>
+    public void FillGradientEllipse(Argb centre, Argb surround, Rect rect)
+    {
+        var rx = rect.W / 2f;
+        var ry = rect.H / 2f;
+        var cx = rect.X + rx;
+        var cy = rect.Y + ry;
+        var centreTint = centre.ToTint();
+        var surroundTint = surround.ToTint();
+
+        var positions = new Vector2[RimVertices + 1];
+        var colours = new Tint[RimVertices + 1];
+        positions[0] = CoordinateHelper.GameToScreen(cx, cy);
+        colours[0] = centreTint;
+        for (var i = 0; i < RimVertices; i++)
+        {
+            var angle = 2f * MathF.PI * i / RimVertices;
+            positions[1 + i] = CoordinateHelper.GameToScreen(cx + (rx * MathF.Cos(angle)), cy + (ry * MathF.Sin(angle)));
+            colours[1 + i] = surroundTint;
+        }
+
+        var indices = new int[3 * RimVertices];
+        for (var i = 0; i < RimVertices; i++)
+        {
+            indices[3 * i] = 0;
+            indices[(3 * i) + 1] = 1 + i;
+            indices[(3 * i) + 2] = 1 + ((i + 1) % RimVertices);
+        }
+
+        _pending.Add(new ColouredShape(positions, colours, indices, 0f));
+    }
+
+    /// <summary>
+    /// Ends the frame: items in submission order (painter's, the 2009 call order; no sort). Item i of n gets yak2d
+    /// Depth (n − i) / (n + 1): unique, strictly decreasing, strictly inside (0, 1), all on layer 0. Clears the
+    /// pending list.
+    /// </summary>
+    public IReadOnlyList<DrawItem> Flush()
+    {
+        var n = _pending.Count;
+        var items = new DrawItem[n];
+        for (var i = 0; i < n; i++)
+        {
+            items[i] = _pending[i] with { Depth = (n - i) / (n + 1f) };
+        }
+
+        _pending.Clear();
+        return items;
+    }
+
+    // dest in game pixels; src in png pixels. UVs = src / png size (top-left origin, unflipped).
+    private void AddQuad(string png, Rect dest, Rect src)
+    {
+        var image = textures.Image(png);
+        var u0 = src.X / image.Width;
+        var v0 = src.Y / image.Height;
+        var u1 = (src.X + src.W) / image.Width;
+        var v1 = (src.Y + src.H) / image.Height;
+
+        _pending.Add(new SpriteQuad(
+            TextureTable.YakName(png),
+            [
+                CoordinateHelper.GameToScreen(dest.X, dest.Y),
+                CoordinateHelper.GameToScreen(dest.X + dest.W, dest.Y),
+                CoordinateHelper.GameToScreen(dest.X, dest.Y + dest.H),
+                CoordinateHelper.GameToScreen(dest.X + dest.W, dest.Y + dest.H),
+            ],
+            [new(u0, v0), new(u1, v0), new(u0, v1), new(u1, v1)],
+            new Tint(1f, 1f, 1f, 1f),
+            0f));
+    }
+}

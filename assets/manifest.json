@@ -1,0 +1,1427 @@
+{
+ "about": "Suit Shoot 2009 (Send To Dan, frmSuitShoot.cs md5 8299b507) art as straight-alpha RGBA PNG. Colour key -> alpha 0 with RGB zeroed (no fringe; also valid premultiplied); every other pixel alpha 255 with the BMP RGB unchanged. Strips are horizontal, frame i at x = i*frameWidth, y = 0. Verified pixel-exact against the BMPs by tools/convert.py.",
+ "resourcePrefix": "PatsPokerPal.Bitmaps.",
+ "images": [
+  {
+   "png": "images/Suits_4x19x22.png",
+   "width": 76,
+   "height": 22,
+   "frameWidth": 19,
+   "frameHeight": 22,
+   "frames": 4,
+   "layout": "horizontal strip",
+   "key": "black 0,0,0",
+   "transparentPixels": 649,
+   "use": "Enemy suits; frame index = suitTYPE (SPADES 0, HEARTS 1, CLUBS 2, DIAMONDS 3)",
+   "sha256": "62306115d9190db0cff80bc1af2fb3acb9e3d239d204988e3489661a230d65da",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/Spades.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Spades.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "c1c10cf940b1f780d48d44be755e96da"
+    },
+    {
+     "bmp": "Bitmaps/Hearts.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Hearts.bmp",
+     "frame": 1,
+     "bmpMode": "RGB",
+     "bmpMd5": "c86cbeeb71450584a7fcc694f61f27ff"
+    },
+    {
+     "bmp": "Bitmaps/Clubs.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Clubs.bmp",
+     "frame": 2,
+     "bmpMode": "RGB",
+     "bmpMd5": "f17cc809d5dbd1f24bd8bb2c07de13ac"
+    },
+    {
+     "bmp": "Bitmaps/Diamonds.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Diamonds.bmp",
+     "frame": 3,
+     "bmpMode": "RGB",
+     "bmpMd5": "30f61bde3465ebdc4873199e11093e17"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/Bullets_3x7x7.png",
+   "width": 21,
+   "height": 7,
+   "frameWidth": 7,
+   "frameHeight": 7,
+   "frames": 3,
+   "layout": "horizontal strip",
+   "key": "black 0,0,0",
+   "transparentPixels": 48,
+   "use": "Bullets; frame index = power level (BLUE 0, RED 1, YELLOW 2); spade bullets use red",
+   "sha256": "fc1776231e19700fd08eedcbfae931f86713da808c460c68ff2cf1988ec7ad22",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/BulletBlue.bmp",
+     "resource": "PatsPokerPal.Bitmaps.BulletBlue.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "f71ea32e8e8170e426d08b0037e7939c"
+    },
+    {
+     "bmp": "Bitmaps/BulletRed.bmp",
+     "resource": "PatsPokerPal.Bitmaps.BulletRed.bmp",
+     "frame": 1,
+     "bmpMode": "RGB",
+     "bmpMd5": "d18cbd7b7474e1cf957ae686df9ab0ba"
+    },
+    {
+     "bmp": "Bitmaps/BulletYellow.bmp",
+     "resource": "PatsPokerPal.Bitmaps.BulletYellow.bmp",
+     "frame": 2,
+     "bmpMode": "RGB",
+     "bmpMd5": "dfc7d50f6e29b4431c469a7cb24f38fb"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/SuitExplosion_10x30x30.png",
+   "width": 300,
+   "height": 30,
+   "frameWidth": 30,
+   "frameHeight": 30,
+   "frames": 10,
+   "layout": "horizontal strip",
+   "key": "black 0,0,0",
+   "transparentPixels": 3384,
+   "use": "Suit death animation, frames 1..10",
+   "sha256": "20f1d13cc00e2f794c28f3416e24a82260bf0cba291286985bd383eca9b60bcc",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/Explosion1.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion1.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "184fc3505624896e54492b622b13fec3"
+    },
+    {
+     "bmp": "Bitmaps/Explosion2.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion2.bmp",
+     "frame": 1,
+     "bmpMode": "RGB",
+     "bmpMd5": "7c95b64de7d987f55891889b3d53de21"
+    },
+    {
+     "bmp": "Bitmaps/Explosion3.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion3.bmp",
+     "frame": 2,
+     "bmpMode": "RGB",
+     "bmpMd5": "ad16a721671ded856132fea3b168c968"
+    },
+    {
+     "bmp": "Bitmaps/Explosion4.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion4.bmp",
+     "frame": 3,
+     "bmpMode": "RGB",
+     "bmpMd5": "f36c8fd992b9c7dd902f6965cfa12401"
+    },
+    {
+     "bmp": "Bitmaps/Explosion5.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion5.bmp",
+     "frame": 4,
+     "bmpMode": "RGB",
+     "bmpMd5": "fade1ec263ece4f62466a6a2b1b0782c"
+    },
+    {
+     "bmp": "Bitmaps/Explosion6.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion6.bmp",
+     "frame": 5,
+     "bmpMode": "RGB",
+     "bmpMd5": "89088834b9ea8f3c95d35b7535d08bc5"
+    },
+    {
+     "bmp": "Bitmaps/Explosion7.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion7.bmp",
+     "frame": 6,
+     "bmpMode": "RGB",
+     "bmpMd5": "8e3766ea1261ec61eb9480d5bd395698"
+    },
+    {
+     "bmp": "Bitmaps/Explosion8.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion8.bmp",
+     "frame": 7,
+     "bmpMode": "RGB",
+     "bmpMd5": "a15fd47223738adee9743192aa774abc"
+    },
+    {
+     "bmp": "Bitmaps/Explosion9.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion9.bmp",
+     "frame": 8,
+     "bmpMode": "RGB",
+     "bmpMd5": "8666ebefb0fed16b388d0902d6541d80"
+    },
+    {
+     "bmp": "Bitmaps/Explosion10.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Explosion10.bmp",
+     "frame": 9,
+     "bmpMode": "RGB",
+     "bmpMd5": "ffb9998f70dec39b3ab3e8ce569f7101"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ShipExplosion_10x100x100.png",
+   "width": 1000,
+   "height": 100,
+   "frameWidth": 100,
+   "frameHeight": 100,
+   "frames": 10,
+   "layout": "horizontal strip",
+   "key": "black 0,0,0",
+   "transparentPixels": 77250,
+   "use": "Player death animation, frames 1..10",
+   "sha256": "d02666b129f07e994897f302d9103f16e3bed3b0297854c74f7ca72ebd573ac7",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/ShipExp1.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp1.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "6ca744476905f350d7ce1ef877714a2b"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp2.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp2.bmp",
+     "frame": 1,
+     "bmpMode": "RGB",
+     "bmpMd5": "e43591acb69dc88c69c81b697ba38545"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp3.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp3.bmp",
+     "frame": 2,
+     "bmpMode": "RGB",
+     "bmpMd5": "4dbafff2ff72811ee0de63687443d359"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp4.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp4.bmp",
+     "frame": 3,
+     "bmpMode": "RGB",
+     "bmpMd5": "dedc4ff6b07cf34c1a51ae6da831fa02"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp5.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp5.bmp",
+     "frame": 4,
+     "bmpMode": "RGB",
+     "bmpMd5": "aeb7e8b7f90478886eb369cb5eb56888"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp6.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp6.bmp",
+     "frame": 5,
+     "bmpMode": "RGB",
+     "bmpMd5": "3ef4d338f7577dac12b8eba2a7ba380a"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp7.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp7.bmp",
+     "frame": 6,
+     "bmpMode": "RGB",
+     "bmpMd5": "5ad0bc837e1e74b5175e898523b5c043"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp8.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp8.bmp",
+     "frame": 7,
+     "bmpMode": "RGB",
+     "bmpMd5": "c125aec2e026748956c2a6d44e33449a"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp9.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp9.bmp",
+     "frame": 8,
+     "bmpMode": "RGB",
+     "bmpMd5": "1c1bab86535db27f8e4a63884c689252"
+    },
+    {
+     "bmp": "Bitmaps/ShipExp10.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipExp10.bmp",
+     "frame": 9,
+     "bmpMode": "RGB",
+     "bmpMd5": "2afdb172860ef8d3458a28af23cc5d9a"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ShipNewSmallest_2x41x45.png",
+   "width": 82,
+   "height": 45,
+   "frameWidth": 41,
+   "frameHeight": 45,
+   "frames": 2,
+   "layout": "horizontal strip",
+   "key": "green 0,255,0",
+   "transparentPixels": 2060,
+   "use": "IN-GAME player ship (bmpShip/bmpShip1/bmpShip2, drawn frmSuitShoot.cs:5501-5525) and its hit flash; its size also sets ShipWidth/Height and the hit box (:1136)",
+   "sha256": "e407e6b0549e6530404698d51caacc911b908cde3c30cbd77c14adfc580869d6",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/ShipNewSmallest.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipNewSmallest.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "b07f3d814f64e215c182e45943414181"
+    },
+    {
+     "bmp": "Bitmaps/ShipNewSmallestHit.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipNewSmallestHit.bmp",
+     "frame": 1,
+     "bmpMode": "RGB",
+     "bmpMd5": "c18e57d9d4ef5edd420f395aded8887e"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ShipNewSmalll_2x79x89.png",
+   "width": 158,
+   "height": 89,
+   "frameWidth": 79,
+   "frameHeight": 89,
+   "frames": 2,
+   "layout": "horizontal strip",
+   "key": "green 0,255,0",
+   "transparentPixels": 8045,
+   "use": "Loaded as bmpBigShip/bmpBigShipHit (:986) but never drawn in Send To Dan. Kept for completeness",
+   "sha256": "15491f285517d4a87ddb134f9f7ba648278f0a7e2b9f55083941a1aa719f3559",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/ShipNewSmalll.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipNewSmalll.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "38c467717338efd5d5117d2454ef3b94"
+    },
+    {
+     "bmp": "Bitmaps/ShipNewSmalllHit.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipNewSmalllHit.bmp",
+     "frame": 1,
+     "bmpMode": "RGB",
+     "bmpMd5": "d7fa37cd87d44fd24c00a06f812d6e2e"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ShipLarge.png",
+   "width": 240,
+   "height": 266,
+   "frameWidth": 240,
+   "frameHeight": 266,
+   "frames": 1,
+   "layout": "single",
+   "key": "green 0,255,0",
+   "transparentPixels": 37391,
+   "use": "Big ship on the title/menu (:5015)",
+   "sha256": "30d3dd581b0dac613362274a75667c9011671299b34a1d41d07f96b6d0b71d85",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/ShipLarge.bmp",
+     "resource": "PatsPokerPal.Bitmaps.ShipLarge.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "69879fba3ef09aea12361078ffad77cf"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/Star.png",
+   "width": 22,
+   "height": 22,
+   "frameWidth": 22,
+   "frameHeight": 22,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 260,
+   "use": "Power-up pickup (SUPERWEAPON)",
+   "sha256": "b1bfc4717d63faa56f50e33fc3f35693ae5a10795e4268f7c4a93de52209833b",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/Star.bmp",
+     "resource": "PatsPokerPal.Bitmaps.Star.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "6d95297047c959cc52ab993cf8390f70"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/StarsMine3.png",
+   "width": 300,
+   "height": 1200,
+   "frameWidth": 300,
+   "frameHeight": 1200,
+   "frames": 1,
+   "layout": "single",
+   "key": "none (opaque)",
+   "transparentPixels": 0,
+   "use": "Scrolling background, opaque, wraps vertically",
+   "sha256": "ec237d6aaec5798d9eab1c4bc4f18299c86e322c49052be5968661d4208953a9",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/StarsMine3.bmp",
+     "resource": "PatsPokerPal.Bitmaps.StarsMine3.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "917e678dd5067198447e63f2f970e080"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/TopBar.png",
+   "width": 295,
+   "height": 63,
+   "frameWidth": 295,
+   "frameHeight": 63,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 8576,
+   "use": "HUD top bar, black keyed out (decision O4 2026-11-10: see-through; 2009 drew it opaque, MakeTransparent commented out at :1115)",
+   "sha256": "651fe76a47cc2736f6d5a4f79c14f41d224f4506d8ec49e4a581d956481b50ff",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TopBar.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TopBar.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "04c430cff7e19cd036496a3bb5e423db"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/TopBar_opaque.png",
+   "width": 295,
+   "height": 63,
+   "frameWidth": 295,
+   "frameHeight": 63,
+   "frames": 1,
+   "layout": "single",
+   "key": "none (opaque)",
+   "transparentPixels": 0,
+   "use": "EXTRA, not used by the port: TopBar opaque as 2009 drew it",
+   "sha256": "f7d284ab059fdf20eb7c23ec24181f37ef6aa5a82f58f429405a7c39dd3c7e9d",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TopBar.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TopBar.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "04c430cff7e19cd036496a3bb5e423db"
+    }
+   ],
+   "extra": true
+  },
+  {
+   "png": "images/BottomBar.png",
+   "width": 295,
+   "height": 63,
+   "frameWidth": 295,
+   "frameHeight": 63,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 3504,
+   "use": "HUD bottom bar",
+   "sha256": "1824be4a7148052605e4f661907ee2854dd1b7e00d3ab9be0d64ac700cae947a",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/BottomBar.bmp",
+     "resource": "PatsPokerPal.Bitmaps.BottomBar.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "5893d1a8105ecc7d6215b23d7de58fef"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ApeLikeTitle.png",
+   "width": 300,
+   "height": 510,
+   "frameWidth": 300,
+   "frameHeight": 510,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 151042,
+   "use": "Title: \"ApeLike presents\" layer",
+   "sha256": "16c6ddc3d5c088685314ebf6c17852c1dd4fe57eb9a041002d853ccd9278223e",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ApeLikeTitle.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ApeLikeTitle.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "c83912f5000ba3b563bf867cdea8dbc8"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/CreatedByAlex.png",
+   "width": 300,
+   "height": 510,
+   "frameWidth": 300,
+   "frameHeight": 510,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 150113,
+   "use": "Title: \"a game by\" layer",
+   "sha256": "fb8d268677507a98f7daf1b94e83492736596ab9c02ebe680a75bee3b87bce6f",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/CreatedByAlex.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.CreatedByAlex.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "97bda7a5cf243e8d0b789a2aa2eed699"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ShootSuit.png",
+   "width": 300,
+   "height": 510,
+   "frameWidth": 300,
+   "frameHeight": 510,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 149276,
+   "use": "Title logo layer",
+   "sha256": "8e7d095686ff8af425c2defa3692030c65754f3dedb74d1655e6b2f6a3261361",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ShootSuit.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ShootSuit.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "da0a373a8d68d20d80584ee3163c75f6"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ShootSuitBorder.png",
+   "width": 300,
+   "height": 510,
+   "frameWidth": 300,
+   "frameHeight": 510,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 149996,
+   "use": "Menu logo/border layer",
+   "sha256": "33e24f4dc3392a162d99442991838ae432f7906f47e6926b8c12fa7d4e1f2f57",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ShootSuitBorder.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ShootSuitBorder.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "c46745ad5994ea8bcd927a66a43e166f"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/BigSpade.png",
+   "width": 300,
+   "height": 510,
+   "frameWidth": 300,
+   "frameHeight": 510,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 138644,
+   "use": "Title big spade layer",
+   "sha256": "b82f49fed99808ec522ae38e0a81328bf20cfbfe837cc9c896768828d16ab898",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/BigSpade.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.BigSpade.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "8b0e09f8267bb86ad46aa7a4d319fb6e"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/tempInstructionScreen.png",
+   "width": 300,
+   "height": 510,
+   "frameWidth": 300,
+   "frameHeight": 510,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 129871,
+   "use": "Instruction screen (menuGAME)",
+   "sha256": "bb16a3d0c2b2b0be8e44a42101d6dc2ba8072932d5bb5403ddbe6baaeb6f2e15",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/tempInstructionScreen.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.tempInstructionScreen.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "898f260601435ac166e0410b7bf6cb52"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/Ape2.png",
+   "width": 102,
+   "height": 151,
+   "frameWidth": 102,
+   "frameHeight": 151,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 4001,
+   "use": "Bouncing ape on the title",
+   "sha256": "64ca4be48fc58dd7dc1a1a68479a778221510fdc0b6680a828aa7b12fe305061",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/Ape2.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.Ape2.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "2decc9f58700c847b00b13b7c67272a7"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/MM.png",
+   "width": 80,
+   "height": 70,
+   "frameWidth": 80,
+   "frameHeight": 70,
+   "frames": 1,
+   "layout": "single",
+   "key": "green 0,255,0",
+   "transparentPixels": 2193,
+   "use": "MM logo (source BMP is 8-bit palettised)",
+   "sha256": "b87d7f5096151988513639c7dd5716ab6ed71529f62b73b3982cf1982be16573",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/MM.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.MM.bmp",
+     "frame": 0,
+     "bmpMode": "P",
+     "bmpMd5": "86f1825face2c72138b5547084b1d9c1"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/HighScoreFrame.png",
+   "width": 239,
+   "height": 321,
+   "frameWidth": 239,
+   "frameHeight": 321,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 72805,
+   "use": "High score table frame",
+   "sha256": "d6db0e0c2a0ff552d0eb33f50b5eea02eea8befc28b6e6c6bf17314bc82b699d",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/HighScoreFrame.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.HighScoreFrame.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "cf12e06e866930987a07ad5574323ca2"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/Grating.png",
+   "width": 180,
+   "height": 100,
+   "frameWidth": 180,
+   "frameHeight": 100,
+   "frames": 1,
+   "layout": "single",
+   "key": "white 255,255,255",
+   "transparentPixels": 4681,
+   "use": "Menu grating overlay (white key)",
+   "sha256": "3e3c3f865b557f02103759c866bd33de7366fc8829984fc88f94542306844b4b",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/Grating.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.Grating.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "6e110ab7cd9734988df1095163f12a0e"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/StartWhite.png",
+   "width": 120,
+   "height": 18,
+   "frameWidth": 120,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 784,
+   "use": "Menu button Start, unselected (source file is misspelt StartWhie.bmp)",
+   "sha256": "9c768085730264b46bb1a7944a60dd3150e6f9a487f841d829fdc158291458ee",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/StartWhie.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.StartWhie.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "e9a134172ea932cfc6397be41666a0cb"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/StartRed.png",
+   "width": 120,
+   "height": 18,
+   "frameWidth": 120,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 789,
+   "use": "Menu button Start, selected",
+   "sha256": "766b04ebb6e2b587d437cc956bc136ee100adfe09567c19d4d71cdf16cadc789",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/StartRed.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.StartRed.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "c1f4a1fce1be20e0483bb8ba19a75530"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/HighScoresWhite.png",
+   "width": 226,
+   "height": 18,
+   "frameWidth": 226,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 1139,
+   "use": "Menu button High Scores, unselected",
+   "sha256": "55105c12e90e1e78130931d7d9ca34088399c817e9141bba19414b366e57cdd4",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/HighScoresWhite.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.HighScoresWhite.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "14e644090e7de5ac1335d1125b748b0d"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/HighScoresRed.png",
+   "width": 226,
+   "height": 18,
+   "frameWidth": 226,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 1139,
+   "use": "Menu button High Scores, selected",
+   "sha256": "52e2ba62f5cc579ee019d760f23599e0c962d1d960ffb81078172f01ccd81884",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/HighScoresRed.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.HighScoresRed.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "b5cf169dc011645679b4aa99b7f786a5"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ExitWhite.png",
+   "width": 79,
+   "height": 18,
+   "frameWidth": 79,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 512,
+   "use": "Menu button Exit, unselected, black keyed out (decision O4: see-through; 2009 never keyed it, :1129-1133)",
+   "sha256": "21683ebd7f1f13e0dd328e86ae0a87c52567bd87d937de739f309c8c5e561ddc",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ExitWhite.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ExitWhite.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "b80b949de6973c15a7a9924c7c6ddfb9"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ExitRed.png",
+   "width": 79,
+   "height": 18,
+   "frameWidth": 79,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "black 0,0,0",
+   "transparentPixels": 512,
+   "use": "Menu button Exit, selected, black keyed out (decision O4)",
+   "sha256": "a08157bcc19b2f9588a8214b42275c7955dca5c6de9f5edc338ab9601d59b827",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ExitRed.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ExitRed.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "dcb4005220648154d7698bc44dd78332"
+    }
+   ],
+   "extra": false
+  },
+  {
+   "png": "images/ExitWhite_opaque.png",
+   "width": 79,
+   "height": 18,
+   "frameWidth": 79,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "none (opaque)",
+   "transparentPixels": 0,
+   "use": "EXTRA, not used by the port: ExitWhite opaque as 2009 drew it",
+   "sha256": "f8df7788483c52bdaf54a1e3dacea3e86542e50f2745908e76d8175c6d686e71",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ExitWhite.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ExitWhite.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "b80b949de6973c15a7a9924c7c6ddfb9"
+    }
+   ],
+   "extra": true
+  },
+  {
+   "png": "images/ExitRed_opaque.png",
+   "width": 79,
+   "height": 18,
+   "frameWidth": 79,
+   "frameHeight": 18,
+   "frames": 1,
+   "layout": "single",
+   "key": "none (opaque)",
+   "transparentPixels": 0,
+   "use": "EXTRA, not used by the port: ExitRed opaque as 2009 drew it",
+   "sha256": "9b03f556c3cec435b23258af64e07f86612dd66f627aefff6bc8c32e5d99fef5",
+   "verifiedPixelExact": true,
+   "sources": [
+    {
+     "bmp": "Bitmaps/TitleScreen/ExitRed.bmp",
+     "resource": "PatsPokerPal.Bitmaps.TitleScreen.ExitRed.bmp",
+     "frame": 0,
+     "bmpMode": "RGB",
+     "bmpMd5": "dcb4005220648154d7698bc44dd78332"
+    }
+   ],
+   "extra": true
+  }
+ ],
+ "resources": {
+  "PatsPokerPal.Bitmaps.Spades.bmp": [
+   {
+    "png": "images/Suits_4x19x22.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 19,
+    "h": 22
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Hearts.bmp": [
+   {
+    "png": "images/Suits_4x19x22.png",
+    "frame": 1,
+    "x": 19,
+    "y": 0,
+    "w": 19,
+    "h": 22
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Clubs.bmp": [
+   {
+    "png": "images/Suits_4x19x22.png",
+    "frame": 2,
+    "x": 38,
+    "y": 0,
+    "w": 19,
+    "h": 22
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Diamonds.bmp": [
+   {
+    "png": "images/Suits_4x19x22.png",
+    "frame": 3,
+    "x": 57,
+    "y": 0,
+    "w": 19,
+    "h": 22
+   }
+  ],
+  "PatsPokerPal.Bitmaps.BulletBlue.bmp": [
+   {
+    "png": "images/Bullets_3x7x7.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 7,
+    "h": 7
+   }
+  ],
+  "PatsPokerPal.Bitmaps.BulletRed.bmp": [
+   {
+    "png": "images/Bullets_3x7x7.png",
+    "frame": 1,
+    "x": 7,
+    "y": 0,
+    "w": 7,
+    "h": 7
+   }
+  ],
+  "PatsPokerPal.Bitmaps.BulletYellow.bmp": [
+   {
+    "png": "images/Bullets_3x7x7.png",
+    "frame": 2,
+    "x": 14,
+    "y": 0,
+    "w": 7,
+    "h": 7
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion1.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion2.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 1,
+    "x": 30,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion3.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 2,
+    "x": 60,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion4.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 3,
+    "x": 90,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion5.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 4,
+    "x": 120,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion6.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 5,
+    "x": 150,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion7.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 6,
+    "x": 180,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion8.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 7,
+    "x": 210,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion9.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 8,
+    "x": 240,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Explosion10.bmp": [
+   {
+    "png": "images/SuitExplosion_10x30x30.png",
+    "frame": 9,
+    "x": 270,
+    "y": 0,
+    "w": 30,
+    "h": 30
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp1.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp2.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 1,
+    "x": 100,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp3.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 2,
+    "x": 200,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp4.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 3,
+    "x": 300,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp5.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 4,
+    "x": 400,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp6.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 5,
+    "x": 500,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp7.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 6,
+    "x": 600,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp8.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 7,
+    "x": 700,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp9.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 8,
+    "x": 800,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipExp10.bmp": [
+   {
+    "png": "images/ShipExplosion_10x100x100.png",
+    "frame": 9,
+    "x": 900,
+    "y": 0,
+    "w": 100,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipNewSmallest.bmp": [
+   {
+    "png": "images/ShipNewSmallest_2x41x45.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 41,
+    "h": 45
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipNewSmallestHit.bmp": [
+   {
+    "png": "images/ShipNewSmallest_2x41x45.png",
+    "frame": 1,
+    "x": 41,
+    "y": 0,
+    "w": 41,
+    "h": 45
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipNewSmalll.bmp": [
+   {
+    "png": "images/ShipNewSmalll_2x79x89.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 79,
+    "h": 89
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipNewSmalllHit.bmp": [
+   {
+    "png": "images/ShipNewSmalll_2x79x89.png",
+    "frame": 1,
+    "x": 79,
+    "y": 0,
+    "w": 79,
+    "h": 89
+   }
+  ],
+  "PatsPokerPal.Bitmaps.ShipLarge.bmp": [
+   {
+    "png": "images/ShipLarge.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 240,
+    "h": 266
+   }
+  ],
+  "PatsPokerPal.Bitmaps.Star.bmp": [
+   {
+    "png": "images/Star.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 22
+   }
+  ],
+  "PatsPokerPal.Bitmaps.StarsMine3.bmp": [
+   {
+    "png": "images/StarsMine3.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 1200
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TopBar.bmp": [
+   {
+    "png": "images/TopBar.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 295,
+    "h": 63
+   }
+  ],
+  "PatsPokerPal.Bitmaps.BottomBar.bmp": [
+   {
+    "png": "images/BottomBar.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 295,
+    "h": 63
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.ApeLikeTitle.bmp": [
+   {
+    "png": "images/ApeLikeTitle.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 510
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.CreatedByAlex.bmp": [
+   {
+    "png": "images/CreatedByAlex.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 510
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.ShootSuit.bmp": [
+   {
+    "png": "images/ShootSuit.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 510
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.ShootSuitBorder.bmp": [
+   {
+    "png": "images/ShootSuitBorder.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 510
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.BigSpade.bmp": [
+   {
+    "png": "images/BigSpade.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 510
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.tempInstructionScreen.bmp": [
+   {
+    "png": "images/tempInstructionScreen.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 300,
+    "h": 510
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.Ape2.bmp": [
+   {
+    "png": "images/Ape2.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 102,
+    "h": 151
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.MM.bmp": [
+   {
+    "png": "images/MM.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 70
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.HighScoreFrame.bmp": [
+   {
+    "png": "images/HighScoreFrame.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 239,
+    "h": 321
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.Grating.bmp": [
+   {
+    "png": "images/Grating.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 180,
+    "h": 100
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.StartWhie.bmp": [
+   {
+    "png": "images/StartWhite.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 120,
+    "h": 18
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.StartRed.bmp": [
+   {
+    "png": "images/StartRed.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 120,
+    "h": 18
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.HighScoresWhite.bmp": [
+   {
+    "png": "images/HighScoresWhite.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 226,
+    "h": 18
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.HighScoresRed.bmp": [
+   {
+    "png": "images/HighScoresRed.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 226,
+    "h": 18
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.ExitWhite.bmp": [
+   {
+    "png": "images/ExitWhite.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 79,
+    "h": 18
+   }
+  ],
+  "PatsPokerPal.Bitmaps.TitleScreen.ExitRed.bmp": [
+   {
+    "png": "images/ExitRed.png",
+    "frame": 0,
+    "x": 0,
+    "y": 0,
+    "w": 79,
+    "h": 18
+   }
+  ]
+ },
+ "notLoaded": [
+  "Bitmaps/ShipLargeHit.bmp (240x266, never loaded)",
+  "Bitmaps/Stars.bmp (300x600, older background, never loaded)"
+ ]
+}

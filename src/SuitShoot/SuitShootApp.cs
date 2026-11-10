@@ -1,5 +1,6 @@
 using System.Numerics;
 using SuitShoot.Engine;
+using SuitShoot.Graphics;
 using SuitShoot.Tools;
 using Yak2D;
 
@@ -7,8 +8,9 @@ namespace SuitShoot;
 
 /// <summary>
 /// The yak2d application shell: a 300×510 logical screen (GAMEWIDTH 300, GAMEHEIGHT 450 + BOTTOMBARHEIGHT 60,
-/// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1) and, for now, a placeholder screen
-/// that clears to black.
+/// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1) and the sprite layer
+/// (<see cref="SpriteBatch"/>). There are no game screens yet: the screen is black, or the debug smoke screen with
+/// SUITSHOOT_DEBUG=1.
 /// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
 /// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
 /// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
@@ -37,8 +39,24 @@ public sealed class SuitShootApp : IApplication
     private bool _defaultSizeApplied;
     // GameLoop.Tick counts completed fixed steps; tick N is the state after N steps (tick 60 = one second of logic).
     private readonly FrameCapture _capture = new(CaptureSettings.FromEnvironment());
+    private readonly DebugSettings _debug = DebugSettings.FromEnvironment();
+
+    // The sprite layer: each step records into _requests; each frame replays the last step's list into _sprites and
+    // submits the flushed items through _renderer.
+    private TextureTable _textures = null!;
+    private SpriteBatch _sprites = null!;
+    private readonly StepDrawList _requests = new();
+    private Yak2DSpriteRenderer _renderer = null!;
+    // Only with SUITSHOOT_DEBUG=1 (decision O1); otherwise the screen stays black.
+    private SmokeScreen? _smoke;
 
     public const string WindowTitle = "Suit Shoot";
+
+    /// <summary>yak2d's texture root, relative to the output folder (Program.cs makes that the cwd).</summary>
+    public const string TextureFolderRoot = "assets/images";
+
+    /// <summary>The art manifest, relative to the output folder (copied from the repo's assets/).</summary>
+    public const string ManifestPath = "assets/manifest.json";
 
     public StartupConfig Configure() => CreateStartupConfig();
 
@@ -62,14 +80,29 @@ public sealed class SuitShootApp : IApplication
         WindowHeight = (int)CoordinateHelper.Height,
         // The start size is 300x510 (1x); CreateResources grows it to the default size outside check runs.
         WindowIsResizable = true,
+        // Textures load as <TextureFolderRootName>/<name>.png (TextureTable.YakName).
+        TextureFolderRootName = TextureFolderRoot,
     };
 
     public void OnStartup()
     {
         var input = new StepInput(AutoclickSettings.FromEnvironment().Ticks, InputScriptSettings.FromEnvironment().Events);
-        // The placeholder screen has no logic yet. While a listed tick awaits its read-back no step runs, so
-        // tick_N.png is the state after step N.
-        _loop = new GameLoop(input, step: (_, _) => { }, _capture.OnTick, () => _capture.AwaitingRender);
+        _textures = TextureTable.Load(Path.Combine(AppContext.BaseDirectory, ManifestPath));
+        _sprites = new SpriteBatch(_textures);
+        _smoke = _debug.Enabled ? new SmokeScreen(_textures) : null;
+
+        // No game screens yet: each step starts a fresh draw list and, with SUITSHOOT_DEBUG=1, records the smoke
+        // screen into it. While a listed tick awaits its read-back no step runs, so tick_N.png is the state after
+        // step N.
+        _loop = new GameLoop(
+            input,
+            step: (_, _) =>
+            {
+                _requests.Clear();
+                _smoke?.Step(_requests);
+            },
+            _capture.OnTick,
+            () => _capture.AwaitingRender);
     }
 
     /// <summary>
@@ -120,6 +153,10 @@ public sealed class SuitShootApp : IApplication
 
     public bool CreateResources(IServices services)
     {
+        // Every non-extra manifest png, point sampled, no mipmaps.
+        _renderer = new Yak2DSpriteRenderer();
+        _renderer.LoadTextures(services.Surfaces, _textures);
+
         _stage = services.Stages.CreateDrawStage();
         // Virtual resolution 300x510, zoom 1: one yak2d unit is one 2009 game pixel (centre origin, y up;
         // CoordinateHelper.GameToScreen maps the 2009 top-left coordinates).
@@ -310,7 +347,10 @@ public sealed class SuitShootApp : IApplication
         float timeSinceLastDrawSeconds,
         float timeSinceLastUpdateSeconds)
     {
-        // Placeholder screen: nothing is drawn; Rendering clears the offscreen target to black.
+        // The last step's requests, in 2009 call order (painter's). Without the smoke screen the list is empty and
+        // Rendering's clear leaves the screen black.
+        _requests.ReplayInto(_sprites);
+        _renderer.Submit(drawing, _stage, _sprites.Flush());
     }
 
     public void Rendering(IRenderQueue queue, IRenderTarget windowRenderTarget)

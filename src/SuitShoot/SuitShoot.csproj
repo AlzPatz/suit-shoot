@@ -17,6 +17,11 @@
     <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
   </ItemGroup>
 
+  <!-- The 2009 art and music (assets/manifest.json, assets/images, assets/audio) copied to the output as assets/**. -->
+  <ItemGroup>
+    <None Include="..\..\assets\**" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The game references the flow library, never the other way round. -->
   <ItemGroup>
     <ProjectReference Include="..\SuitShoot.Flow\SuitShoot.Flow.csproj" />
