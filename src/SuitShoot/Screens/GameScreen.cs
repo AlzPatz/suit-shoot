@@ -24,7 +24,9 @@ namespace SuitShoot.Screens;
 /// opening, name entry (KeyPress :6637-6653, KeyUp :6379-6402), the insert and write (:1873-1876), the table with the
 /// new row, then Enter to retry or Esc/Q to quit (:6215-6234), the fade, and a new game or the title (:1681-1713)
 /// through the <c>changeTo</c> seam.</para>
-/// <para>Not here: the debug keys (:6658-6757) are P3d's.</para>
+/// <para>Debug keys (KeyPress :6604-6759, decision O1): every one acts only with SUITSHOOT_DEBUG=1 and reads the step's
+/// typed characters (<see cref="KeyboardState.Typed"/>); i and n before the name-entry test, the TEST KEYS
+/// (:6658-6756) only outside name entry. Without the flag p only pauses.</para>
 /// </remarks>
 public sealed class GameScreen : IScreen<GameStep>
 {
@@ -141,6 +143,10 @@ public sealed class GameScreen : IScreen<GameStep>
     private Vector2? _lastMouse;
 
     private bool GAME_JustStarted = true; // frmSuitShoot.cs:707 (set by the menu when a game starts, :1703)
+
+    // Debug-key state (KeyPress, frmSuitShoot.cs:6625-6635, :6756).
+    private bool boolAA = false; // frmSuitShoot.cs:35 (the port has no AA setting; only the n toggle is kept)
+    private bool boolMoveLevel = false; // frmSuitShoot.cs:711 ("Temporay"; set at :6756, never read in 2009)
 
     // Fade (frmSuitShoot.cs:139-147, :523)
     private bool boolFadingToBlack = false; // frmSuitShoot.cs:139
@@ -265,6 +271,12 @@ public sealed class GameScreen : IScreen<GameStep>
     internal bool BoolFadeComplete => boolFadeComplete;
 
     internal int FadeDirection => fadeDirection;
+
+    /// <summary>boolAA (frmSuitShoot.cs:35), toggled by debug key n (:6625-6635); nothing reads it.</summary>
+    internal bool BoolAA => boolAA;
+
+    /// <summary>boolMoveLevel (frmSuitShoot.cs:711), set by debug key p (:6756); 2009 never read it.</summary>
+    internal bool BoolMoveLevel => boolMoveLevel;
 
     internal string HighScoreFile => HighScoreFileName;
 
@@ -504,8 +516,8 @@ public sealed class GameScreen : IScreen<GameStep>
             }
         }
 
-        // The p KeyPress (frmSuitShoot.cs:6604-6615) ran in the DoEvents before this pass. Only the pause toggle: the
-        // debug level skip of the same key (:6756) is P3d's, behind SUITSHOOT_DEBUG.
+        // The p KeyPress (frmSuitShoot.cs:6604-6615) ran in the DoEvents before this pass: the pause toggle, whatever
+        // SUITSHOOT_DEBUG says. The same key's boolMoveLevel (:6756) is set in KeyPress, only with the flag (O1).
         if (step.Input.Keys.PausePressed && !game.GAME_Over && !boolFadingToBlack) // frmSuitShoot.cs:6608-6612
         {
             game.GAME_Paused = !game.GAME_Paused; // frmSuitShoot.cs:6613-6614
@@ -598,8 +610,8 @@ public sealed class GameScreen : IScreen<GameStep>
     }
 
     /// <summary>
-    /// The game-over parts of frmSuitShoot_KeyDown (:6215-6234, :6358-6364), KeyPress (:6637-6653) and KeyUp
-    /// (:6379-6402), on the step's latched keys. Typed characters come from key-down mapping (README "Porting notes"),
+    /// The game-over parts of frmSuitShoot_KeyDown (:6215-6234, :6358-6364), then KeyPress (name entry :6637-6653 and
+    /// the debug keys, <see cref="KeyPress"/>) and KeyUp (:6379-6402), on the step's latched keys. Typed characters come from key-down mapping (README "Porting notes"),
     /// so no control character is ever typed: 2009's removal of the '\b', '\r' and ' ' its KeyPress had appended
     /// (:6385, :6393, :6400) has nothing to remove here, and Backspace removes one character.
     /// </summary>
@@ -641,23 +653,7 @@ public sealed class GameScreen : IScreen<GameStep>
         }
 
         // ---- KeyPress ----
-        //We are entering in a name, character by character, yay!
-        if ((boolHaveHighScore) && (!boolNameComplete) && (boolFinishedGratingOpenAnitmation) && keys.Typed is { } typed) // frmSuitShoot.cs:6638
-        {
-            foreach (char c in typed) // one KeyPress per character (:6604)
-            {
-                //Ensure not too many letters
-                if (highscoreNAME.Length < maxNumberCharactersInName) // frmSuitShoot.cs:6641
-                {
-                    boolLastPressWorked = true; // frmSuitShoot.cs:6643
-                    highscoreNAME += c; // frmSuitShoot.cs:6644
-                }
-                else
-                {
-                    boolLastPressWorked = false; // frmSuitShoot.cs:6650
-                }
-            }
-        }
+        KeyPress(keys); // frmSuitShoot.cs:6604-6759
 
         // ---- KeyUp (the port acts on the key-down edge) ----
         //Checking for deletion or completion in name entering
@@ -675,6 +671,151 @@ public sealed class GameScreen : IScreen<GameStep>
             }
 
             // Ensure no spaces (:6397-6401): Space types no character here (SuitShootApp.TypedCharacters).
+        }
+    }
+
+    /// <summary>
+    /// frmSuitShoot_KeyPress (frmSuitShoot.cs:6604-6759) in play, once per typed character (one KeyPress per character,
+    /// :6604). The characters are <see cref="KeyboardState.Typed"/>, the same key-down mapping as name entry (README
+    /// "Porting notes"), so a debug key is its lower-case character. Decision O1: every debug key acts only with
+    /// SUITSHOOT_DEBUG=1 (<see cref="DebugSettings.Enabled"/>); i and n sit before the name-entry test as in 2009, the
+    /// TEST KEYS (:6658-6756) only in its else. The p pause toggle (:6608-6615) is in <see cref="Update"/> on
+    /// PausePressed, whatever the flag; the q title skip (:6617-6623) is <see cref="TitleScreen"/>'s.
+    /// </summary>
+    private void KeyPress(KeyboardState keys)
+    {
+        if (keys.Typed is not { } typed) return;
+
+        foreach (char c in typed) // one KeyPress per character (:6604)
+        {
+            if (c == 'i' && debug.Enabled) music?.Play(SoundTable.Test); // frmSuitShoot.cs:6606 (O1: SP.Play(), Test.wav)
+
+            // :6608-6615 (p toggles GAME_Paused) runs in Update on PausePressed; :6617-6623 (q on the title) is TitleScreen's.
+
+            if (c == 'n' && debug.Enabled) // frmSuitShoot.cs:6625 (O1)
+            {
+                if (boolAA) // frmSuitShoot.cs:6627
+                {
+                    boolAA = false; // frmSuitShoot.cs:6629
+                }
+                else
+                {
+                    boolAA = true; // frmSuitShoot.cs:6633
+                }
+            }
+
+            //We are entering in a name, character by character, yay!
+            if ((boolHaveHighScore) && (!boolNameComplete) && (boolFinishedGratingOpenAnitmation)) // frmSuitShoot.cs:6638
+            {
+                //Ensure not too many letters
+                if (highscoreNAME.Length < maxNumberCharactersInName) // frmSuitShoot.cs:6641
+                {
+                    boolLastPressWorked = true; // frmSuitShoot.cs:6643
+                    highscoreNAME += c; // frmSuitShoot.cs:6644
+                }
+                else
+                {
+                    boolLastPressWorked = false; // frmSuitShoot.cs:6650
+                }
+            }
+            else if (debug.Enabled) // frmSuitShoot.cs:6654; O1: the TEST KEYS only with SUITSHOOT_DEBUG=1
+            {
+                //TEST KEYS!!!
+
+                if (c == 't') // frmSuitShoot.cs:6660
+                {
+                    // The `graphics != null` guard (:6662) is dropped: the GDI+ Graphics always existed once the game
+                    // was drawn. The two Console.WriteLine diagnostics (:6670-6674) are dropped too.
+                    if (effects.ScreenMessages.Count < MaxNumFlashingScreenMessages) // frmSuitShoot.cs:6664
+                    {
+                        effects.ScreenMessages.Add(new FlashingTextDisplay(GAMEWIDTH / 2, GAMEHEIGHT / 2, "**** the ****", 0.01, 1500,
+                            EffectsModel.fontBottomBorder, ArgbColour.FromArgb(255, 120, 120, 120), false, 0, effects.Latches)); // frmSuitShoot.cs:6666-6667
+                        // numScreenMessages++ (frmSuitShoot.cs:6668) is the Add.
+                    }
+                }
+
+                if (c == 'k') // frmSuitShoot.cs:6679
+                {
+                    if (ExhaustParticle.EXHAUSTFOLLOWSSHIP) ExhaustParticle.EXHAUSTFOLLOWSSHIP = false; // frmSuitShoot.cs:6681
+                    else ExhaustParticle.EXHAUSTFOLLOWSSHIP = true; // frmSuitShoot.cs:6682
+                }
+
+                if (c == 'o') // frmSuitShoot.cs:6685
+                {
+                    if (game.Pools.PowerUps.Count < MaxNumPowerUps) // frmSuitShoot.cs:6687
+                    {
+                        game.Pools.PowerUps.Add(new PowerUp(GAMEWIDTH / 2, -100, PowerUp.PowerUpType.SUPERWEAPON, 200)); // frmSuitShoot.cs:6689
+                        // GAME_numPowerups++ (frmSuitShoot.cs:6690) is the Add.
+                    }
+                }
+
+                if (c == 'f') // frmSuitShoot.cs:6695
+                {
+                    boolFadingToBlack = true; // frmSuitShoot.cs:6697
+
+                    if (fadeDirection == OUT) // frmSuitShoot.cs:6699
+                    {
+                        fadeDirection = IN; // frmSuitShoot.cs:6701
+                        boolFadingToBlack = true; // frmSuitShoot.cs:6702
+                        doublefadeAlphaCount = 0.0; // frmSuitShoot.cs:6703
+                        boolFadeComplete = false; // frmSuitShoot.cs:6704
+                    }
+                    else
+                    {
+                        fadeDirection = OUT; // frmSuitShoot.cs:6708
+                        boolFadingToBlack = true; // frmSuitShoot.cs:6709
+                        doublefadeAlphaCount = 0.0; // frmSuitShoot.cs:6710
+                        boolFadeComplete = false; // frmSuitShoot.cs:6711
+                    }
+                }
+
+                if (c == 'd') game.Player.PlayerALIVE = false; // frmSuitShoot.cs:6715
+                // PROGRAM_State = TITLESCREEN (:6716), through the seam and deferred: this step still runs the game.
+                // TitleScreen.Enter runs ResetTitleScreenVariables and GP.Stop, which 2009's j did not, but its title loop
+                // then did (:1708, :2547).
+                if (c == 'j' && !_leaving) // frmSuitShoot.cs:6716
+                {
+                    _leaving = true; // the seam's once-only guard (no 2009 line)
+                    changeTo(toTitle()); // frmSuitShoot.cs:6716
+                }
+                if (c == 'w') game.Player.PlayerHealth = 0; // frmSuitShoot.cs:6717 (this step's UpdateEnergies then kills the player, :2138-2143)
+                if (c == 'r') // frmSuitShoot.cs:6718
+                {
+                    game.Player.PlayerALIVE = true; // frmSuitShoot.cs:6720
+                    game.playerExplosionFrame = 0; // frmSuitShoot.cs:6721
+                }
+
+                if (c == '+') // frmSuitShoot.cs:6724
+                {
+                    game.Player.playerPowerLevel++; // frmSuitShoot.cs:6726
+                    if (game.Player.playerPowerLevel > 2) game.Player.playerPowerLevel = 2; // frmSuitShoot.cs:6727
+                }
+
+                if (c == '-') // frmSuitShoot.cs:6731
+                {
+                    game.Player.playerPowerLevel--; // frmSuitShoot.cs:6733
+                    if (game.Player.playerPowerLevel < 0) game.Player.playerPowerLevel = 0; // frmSuitShoot.cs:6734
+                }
+
+                if (c == 'q') // frmSuitShoot.cs:6738
+                {
+                    switch (game.Player.playerGunType) // frmSuitShoot.cs:6740
+                    {
+                        case GunType.SINGLE: // frmSuitShoot.cs:6742
+                            game.Player.playerGunType = GunType.DOUBLE; // frmSuitShoot.cs:6743
+                            break;
+                        case GunType.DOUBLE: // frmSuitShoot.cs:6745
+                            game.Player.playerGunType = GunType.TRIPLE; // frmSuitShoot.cs:6746
+                            break;
+                        case GunType.TRIPLE: // frmSuitShoot.cs:6748
+                            game.Player.playerGunType = GunType.SINGLE; // frmSuitShoot.cs:6749
+                            break;
+                    }
+                }
+
+                // 2009 never read boolMoveLevel, so p sets the flag and nothing else (no stage change).
+                if (c == 'p') boolMoveLevel = true; // frmSuitShoot.cs:6756
+            }
         }
     }
 
@@ -1397,6 +1538,7 @@ public sealed class GameScreen : IScreen<GameStep>
     /// <summary>A message's 2009 Font field name (EffectsModel, frmSuitShoot.cs:193-198) as its <see cref="GameFont"/>.</summary>
     internal static GameFont FontFor(string fontField) => fontField switch
     {
+        EffectsModel.fontBottomBorder => GameFont.BottomBorder, // frmSuitShoot.cs:186 (debug key t, :6667)
         EffectsModel.fontLevelChange => GameFont.LevelChange, // frmSuitShoot.cs:193
         EffectsModel.fontPowerUpCollected => GameFont.PowerUpCollected, // frmSuitShoot.cs:194
         EffectsModel.fontWeaponUpgrade => GameFont.WeaponUpgrade, // frmSuitShoot.cs:195

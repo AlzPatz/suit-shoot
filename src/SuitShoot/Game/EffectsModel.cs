@@ -32,6 +32,7 @@ public sealed class EffectsModel
     public const string fontLowShieldsAndHull = "fontLowShieldsAndHull"; // frmSuitShoot.cs:196
     public const string fontLowWeapon = "fontLowWeapon"; // frmSuitShoot.cs:197
     public const string fontTimeLeft = "fontTimeLeft"; // frmSuitShoot.cs:198
+    public const string fontBottomBorder = "fontBottomBorder"; // frmSuitShoot.cs:186 (the debug 't' message, :6667)
 
     // Message brushes (frmSuitShoot.cs:234-240).
     public static readonly ArgbColour brushLevelChange = ArgbColour.WhiteSmoke; // frmSuitShoot.cs:234

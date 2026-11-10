@@ -16,7 +16,7 @@ namespace SuitShoot;
 /// game runs silent after one stderr line). The game starts on the <see cref="TitleScreen"/>; the screens run title →
 /// menu → game → game over → name entry → high-score table → retry or the title (<see cref="AppScreens"/>; keyboard and
 /// mouse sampled by <see cref="SampleInput"/>), and the menu's Exit ends the loop (<see cref="Quit"/>);
-/// SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar.
+/// SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar and turns on the 2009 debug keys in play.
 /// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
 /// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
 /// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
@@ -139,8 +139,9 @@ public sealed class SuitShootApp : IApplication, IAppControl
     /// pointer in a black bar is "not over the window" (not clamped), so a click there is ignored like a click outside
     /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Up = thrust (:6246-6248), Space = fire (:6354),
     /// A = super gun (:6355), the P press that toggles pause (:6610), the Q press that skips the title (:6618), the
-    /// menu's Down (:6273) and Enter (:6300), Escape (:6219, :6358), Backspace (:6381) and the characters typed for
-    /// the high-score name (<see cref="TypedCharacters"/>, :6604, :6644).
+    /// menu's Down (:6273) and Enter (:6300), Escape (:6219, :6358), Backspace (:6381) and the typed characters
+    /// (<see cref="TypedCharacters"/>, KeyPress :6604): the high-score name (:6644) and, with SUITSHOOT_DEBUG=1, the
+    /// 2009 debug keys (:6606-6756, README "Debug keys").
     /// </summary>
     public static FrameInput SampleInput(IInput input, WindowLayout layout)
     {

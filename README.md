@@ -56,7 +56,7 @@ in `assets/fonts/licences/`.
 | `SUITSHOOT_SHOT_EXIT` | `1` | Exit once every listed tick has been written. |
 | `SUITSHOOT_AUTOCLICK_TICKS` | `t1,t2,…` | A left-button release at the window centre (game px 150, 255) on each listed step. |
 | `SUITSHOOT_INPUT_SCRIPT` | `tick:press\|release\|move=X/Y,…` | A scripted mouse track, e.g. `91:move=150/400,100:press,160:release`. Positions are in 300×510 game pixels, top-left origin. From the first move on, the scripted position replaces the real mouse. |
-| `SUITSHOOT_DEBUG` | `1` exactly | Shows the 2009 FPS counter in the top bar. Also reserved for the 2009 debug keys (decision O1), which later stages enable only with this set. The game starts on the title either way (the smoke screen is no longer shown). Any other value is off. |
+| `SUITSHOOT_DEBUG` | `1` exactly | Shows the 2009 FPS counter in the top bar and turns on the 2009 debug keys (see "Debug keys", decision O1). The game starts on the title either way (the smoke screen is no longer shown). Any other value is off. |
 
 **Check mode:** setting any of `SUITSHOOT_SHOT_DIR`, `SUITSHOOT_SHOT_TICKS`, `SUITSHOOT_SHOT_EXIT`,
 `SUITSHOOT_AUTOCLICK_TICKS` or `SUITSHOOT_INPUT_SCRIPT` to a non-empty value keeps the window at 1× (300×510) and
@@ -68,7 +68,37 @@ Example: capture the picture after 60 and 120 steps, then exit:
 SUITSHOOT_SHOT_DIR=/tmp/suitshoot-shots SUITSHOOT_SHOT_TICKS=60,120 SUITSHOOT_SHOT_EXIT=1 dotnet run --project src/SuitShoot
 ```
 
+## Debug keys
+
+The 2009 build shipped its test keys live. In the port they work only in play and only with `SUITSHOOT_DEBUG=1`
+(exactly `1`, decision O1). Each key is the typed character, read through the same key-down mapping as name entry, so
+it is the lower-case letter (Shift+T types `T`, not `t`, as in 2009); `-` is the minus key. `+` has no key in the
+port's typed-key table yet (the Yak2D key name for it is not confirmed), so it cannot be typed from a real keyboard;
+the screen handles a typed `+` as 2009 did. While a high-score name is being entered the keys type into the name and
+do nothing else, except `i` and `n`, which 2009 kept outside that branch. Without the flag `p` only pauses; with it `p`
+also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more visible happens.
+
+| Key | 2009 effect | Line |
+|---|---|---|
+| `t` | Shows a test flashing message at the screen centre (grey, `fontBottomBorder`, 1500 ms) | `frmSuitShoot.cs:6660-6677` |
+| `k` | Toggles `ExhaustParticle.EXHAUSTFOLLOWSSHIP` | `frmSuitShoot.cs:6679-6683` |
+| `o` | Spawns a SUPERWEAPON power-up at (150, -100) if fewer than 4 are out | `frmSuitShoot.cs:6685-6693` |
+| `f` | Starts a fade, flipping the direction between in and out | `frmSuitShoot.cs:6695-6713` |
+| `d` | Kills the player (`PlayerALIVE = false`) | `frmSuitShoot.cs:6715` |
+| `j` | Jumps to the title screen | `frmSuitShoot.cs:6716` |
+| `w` | Sets health to 0 (the player dies on that step and the game is over) | `frmSuitShoot.cs:6717` |
+| `r` | Revives the player (`PlayerALIVE = true`, explosion frame 0) | `frmSuitShoot.cs:6718-6722` |
+| `+` | Raises the power level (BLUE → RED → YELLOW, max 2); no key types `+` yet, see above | `frmSuitShoot.cs:6724-6729` |
+| `-` | Lowers the power level (min BLUE 0) | `frmSuitShoot.cs:6731-6736` |
+| `q` | Cycles the gun type SINGLE → DOUBLE → TRIPLE → SINGLE (on the title `q` goes to the menu, `frmSuitShoot.cs:6618`, whatever the flag) | `frmSuitShoot.cs:6738-6754` |
+| `p` | Sets `boolMoveLevel` (never read, so no stage change); `p` also pauses, whatever the flag (`frmSuitShoot.cs:6608-6614`) | `frmSuitShoot.cs:6756` |
+| `i` | Plays `Test.wav` (`test` in the SoundTable) | `frmSuitShoot.cs:6606` |
+| `n` | Toggles `boolAA` (anti-aliasing); no visible effect, the port has no AA setting | `frmSuitShoot.cs:6625-6635` |
+
 ## Porting notes
+
+- **The debug keys read the same typed characters as name entry** (2009's `KeyPress`), so they follow the key-down
+  mapping below.
 
 - **High-score name entry uses key-down mapping, not a text-input event.** 2009 read typed characters from the WinForms
   `KeyPress` event. The port reads Yak2D's per-frame key queries (`WasKeyPressedThisFrame`, `IsKeyCurrentlyPressed`)

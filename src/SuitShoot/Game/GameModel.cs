@@ -47,7 +47,7 @@ public sealed class GameModel
     public bool boolJustGameOver { get; internal set; } // frmSuitShoot.cs:519 (internal set: GameScreen clears it, :1788)
     public bool boolCheckedTime { get; private set; } // frmSuitShoot.cs:840
 
-    public int playerExplosionFrame { get; private set; } // frmSuitShoot.cs:355
+    public int playerExplosionFrame { get; internal set; } // frmSuitShoot.cs:355 (internal set: the debug keys, frmSuitShoot.cs:6721)
     public int playerExplosionFrameTimer { get; private set; } // frmSuitShoot.cs:357
 
     /// <summary>frmSuitShoot.cs:876. While true, <see cref="Step"/> does nothing (frmSuitShoot.cs:1913).</summary>

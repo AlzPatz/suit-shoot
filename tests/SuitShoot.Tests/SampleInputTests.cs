@@ -1,6 +1,10 @@
 using System.Numerics;
+using SuitShoot.Audio;
 using SuitShoot.Engine;
+using SuitShoot.Flow;
+using SuitShoot.Graphics;
 using SuitShoot.Screens;
+using SuitShoot.Tools;
 using Yak2D;
 
 namespace SuitShoot.Tests;
@@ -359,5 +363,167 @@ public class SampleInputTests
         Assert.True(keys.DownPressed); // frmSuitShoot.cs:6273
         Assert.True(keys.EnterPressed); // frmSuitShoot.cs:6300, :6227, :6390
         Assert.True(keys.AnyPressed);
+    }
+
+    // ---- One real key path per screen: FakeInput → SampleInput → StepInput → the screen's Update -----------------
+
+    private static readonly IReadOnlyDictionary<string, BitmapFont> Fonts = GameFonts.Load(AppContext.BaseDirectory);
+
+    private sealed class StubScreen : Flow.IScreen<GameStep>
+    {
+        public string Name => "Stub";
+
+        public void Enter()
+        {
+        }
+
+        public void Update(GameStep step)
+        {
+        }
+
+        public void Exit()
+        {
+        }
+    }
+
+    private sealed class NoQuit : IAppControl
+    {
+        public void Quit() => throw new InvalidOperationException("quit");
+    }
+
+    /// <summary>
+    /// Steps a screen as the app does: each step samples the fake once (<see cref="SuitShootApp.SampleInput"/>), the
+    /// latch takes that frame and the step consumes it.
+    /// </summary>
+    private sealed class RealPath(Flow.IScreen<GameStep> screen)
+    {
+        private readonly StepInput _latch = new();
+
+        public (IInput Input, FakeInput Fake) Keys { get; } = FakeInput.Create();
+
+        public StepDrawList List { get; } = new();
+
+        public int N { get; private set; }
+
+        public void Step()
+        {
+            _latch.Frame(SuitShootApp.SampleInput(Keys.Input, Identity));
+            List.Clear();
+            screen.Update(new GameStep(_latch.Consume(N + 1), new StepTime(N), List));
+            N++;
+        }
+
+        /// <summary>One step with <paramref name="key"/> going down that frame, then the key is up again.</summary>
+        public void Press(KeyCode key)
+        {
+            Keys.Fake.KeysPressed.Add(key);
+            Step();
+            Keys.Fake.KeysPressed.Clear();
+        }
+
+        public void StepUntil(Func<bool> done)
+        {
+            while (!done())
+            {
+                Assert.True(N < 5000, "never got there");
+                Step();
+            }
+        }
+    }
+
+    private static MusicPlayer Music()
+    {
+        var sound = new SoundManager(new FakeSoundBackend());
+        SoundTable.LoadAll(sound, "/any", new StringWriter());
+        return new MusicPlayer(sound);
+    }
+
+    private static Game.StageProperties[] NoSpawn()
+    {
+        var stages = Game.StageTable.SetUpGameProperties();
+        for (var i = 0; i < stages.Length; i++) stages[i].MaxNumberOfEnemies = 0;
+        return stages;
+    }
+
+    private static GameScreen MakeGame(string tableFile)
+    {
+        var rnd = new Game.FastRandom(7);
+        return new GameScreen(
+            new Game.GameModel(rnd, NoSpawn()), new Game.EffectsModel(rnd), Fonts, Music(), DebugSettings.Off,
+            () => throw new InvalidOperationException("toTitle"), () => throw new InvalidOperationException("toGame"),
+            _ => throw new InvalidOperationException("changeTo"), tableFile);
+    }
+
+    [Fact]
+    public void Title_QKey_AsksForTheMenuOnThatStep()
+    {
+        var menu = new StubScreen();
+        var changes = new List<Flow.IScreen<GameStep>>();
+        var rnd = new Game.FastRandom(7);
+        var title = new TitleScreen(rnd, new Game.EffectsModel(rnd), Music(), () => menu, changes.Add);
+        title.Enter();
+        var path = new RealPath(title);
+
+        path.Step();
+        Assert.Empty(changes);
+
+        path.Press(KeyCode.Q); // frmSuitShoot.cs:6618
+        Assert.Same(menu, Assert.Single(changes));
+    }
+
+    [Fact]
+    public void Menu_DownThenEnter_SelectsHighScoresAndOpensThem()
+    {
+        var table = Path.Combine(HighScoreTableTests.TempFolder(), "HScore.ppp");
+        File.Copy(HighScoreTableTests.SamplePath, table);
+        var rnd = new Game.FastRandom(7);
+        var menu = new MenuScreen(rnd, new Game.EffectsModel(rnd), Music(), () => throw new InvalidOperationException("toGame"),
+            _ => throw new InvalidOperationException("changeTo"), new NoQuit(), table);
+        menu.Enter();
+        var path = new RealPath(menu);
+        path.StepUntil(() => !menu.BoolMainMenuNeedsOptionsAnimation); // :2430
+        Assert.Equal(0, menu.NumOptionSelected);
+
+        path.Press(KeyCode.Down); // frmSuitShoot.cs:6273-6283
+        Assert.Equal(1, menu.NumOptionSelected);
+
+        path.Press(KeyCode.Enter); // frmSuitShoot.cs:6300, :6321-6325
+        Assert.Equal(MenuScreen.menuHIGHSCORES, menu.NumCurrentMenu);
+    }
+
+    [Fact]
+    public void Game_SpaceHeld_FiresAPlayerBullet()
+    {
+        var game = MakeGame(Path.Combine(Path.GetTempPath(), "suitshoot-unused-" + Guid.NewGuid().ToString("N"), "HScore.ppp"));
+        var path = new RealPath(game);
+        path.Keys.Fake.KeysPressed.Add(KeyCode.Space);
+        path.Keys.Fake.KeysHeld.Add(KeyCode.Space);
+        path.Step();
+        path.Keys.Fake.KeysPressed.Clear();
+
+        // The first step cannot fire: bulletTImeCount starts at TimeBetweenBullets[BLUE] (:1471) and must exceed it
+        // (SINGLE, :6538); held, the next steps do (frmSuitShoot.cs:6354, :6467).
+        for (int i = 0; i < 4; i++) path.Step();
+        Assert.True(game.Game.Pools.PlayerBullets.Count > 0);
+    }
+
+    [Fact]
+    public void NameEntry_ALetterKey_AppendsToTheName()
+    {
+        var table = Path.Combine(HighScoreTableTests.TempFolder(), "HScore.ppp");
+        File.Copy(HighScoreTableTests.SamplePath, table);
+        var game = MakeGame(table);
+        var path = new RealPath(game);
+        path.Step();
+
+        // As GameOverTests: a score that makes the table, the end of the game, the death pause, the Grating opening.
+        game.Game.PlayerScore = 130000;
+        game.Game.Player.EndOfGame();
+        path.StepUntil(() => game.BoolFinishedGratingOpenAnitmation);
+        Assert.True(game.BoolHaveHighScore);
+        Assert.Equal("", game.HighscoreNAME);
+
+        path.Press(KeyCode.A); // frmSuitShoot.cs:6604, :6644
+        Assert.Equal("a", game.HighscoreNAME);
     }
 }
