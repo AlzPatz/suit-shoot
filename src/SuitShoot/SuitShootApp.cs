@@ -3,6 +3,7 @@ using SuitShoot.Audio;
 using SuitShoot.Engine;
 using SuitShoot.Flow;
 using SuitShoot.Graphics;
+using SuitShoot.Screens;
 using SuitShoot.Tools;
 using Yak2D;
 
@@ -12,8 +13,8 @@ namespace SuitShoot;
 /// The yak2d application shell: a 300×510 logical screen (GAMEWIDTH 300, GAMEHEIGHT 450 + BOTTOMBARHEIGHT 60,
 /// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1), the sprite layer
 /// (<see cref="SpriteBatch"/>, including the 2009 text as BMFont glyphs, <see cref="GameFonts"/>) and the music (<see cref="MusicPlayer"/> over MiniAudioEx; with no audio device the
-/// game runs silent after one stderr line). There are no game screens yet: the screen is black, or the debug smoke
-/// screen (which loops happy.wav) with SUITSHOOT_DEBUG=1.
+/// game runs silent after one stderr line). The game starts straight into play on the <see cref="GameScreen"/>
+/// (keyboard and mouse sampled by <see cref="SampleInput"/>); SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar.
 /// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
 /// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
 /// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
@@ -52,8 +53,8 @@ public sealed class SuitShootApp : IApplication
     private SpriteBatch _sprites = null!;
     private readonly StepDrawList _requests = new();
     private Yak2DSpriteRenderer _renderer = null!;
-    // Only with SUITSHOOT_DEBUG=1 (decision O1); otherwise the screen stays black.
-    private SmokeScreen? _smoke;
+    // The screens; for now the game screen only (P3a puts the title first).
+    private ScreenManager<GameStep> _screens = null!;
 
     // Audio: the device (or the silent fallback), the named sounds and the one-at-a-time music player.
     private SoundStartup _audio = null!;
@@ -107,17 +108,22 @@ public sealed class SuitShootApp : IApplication
         SoundTable.LoadAll(_sound, AppContext.BaseDirectory, Console.Error);
         _music = new MusicPlayer(_sound);
 
-        _smoke = _debug.Enabled ? new SmokeScreen(_textures, _music) : null;
+        // The game starts straight into play (P3a puts the title first). One FastRandom, as the form's single rnd
+        // (frmSuitShoot.cs:452), drives the game model and the effects.
+        var rnd = new Game.FastRandom();
+        _screens = new ScreenManager<GameStep>(
+            [new GameScreen(new Game.GameModel(rnd), new Game.EffectsModel(rnd), _fonts, _music, _debug)]);
+        _screens.Start();
 
-        // No game screens yet: each step starts a fresh draw list and, with SUITSHOOT_DEBUG=1, records the smoke
-        // screen into it; then fade ramps advance one step. While a listed tick awaits its read-back no step runs,
-        // so tick_N.png is the state after step N.
+        // Each step starts a fresh draw list, steps the current screen (which records into the list), then fade
+        // ramps advance one step. While a listed tick awaits its read-back no step runs, so tick_N.png is the state
+        // after step N.
         _loop = new GameLoop(
             input,
-            step: (_, _) =>
+            step: (state, time) =>
             {
                 _requests.Clear();
-                _smoke?.Step(_requests);
+                _screens.Step(new GameStep(state, time, _requests));
                 _sound.Update(FixedStepClock.StepSeconds);
             },
             _capture.OnTick,
@@ -125,14 +131,28 @@ public sealed class SuitShootApp : IApplication
     }
 
     /// <summary>
-    /// One update's mouse input: every button field comes from yak2d's per-update flags; <see cref="StepInput"/>
-    /// latches the edges between steps. The real mouse is mapped from window pixels to game pixels through the
-    /// letterbox (<see cref="WindowLayout.WindowToGame"/>); a pointer in a black bar is "not over the window" (not
-    /// clamped), so a click there is ignored like a click outside the window.
+    /// One update's mouse and keyboard input: every button and key field comes from yak2d's per-update queries (never
+    /// a constant; playbook gotcha 4); <see cref="StepInput"/> latches the edges between steps. The real mouse is
+    /// mapped from window pixels to game pixels through the letterbox (<see cref="WindowLayout.WindowToGame"/>); a
+    /// pointer in a black bar is "not over the window" (not clamped), so a click there is ignored like a click outside
+    /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Up = thrust (:6246-6248), Space = fire (:6354),
+    /// A = super gun (:6355), and the P press that toggles pause (:6610).
     /// </summary>
     public static FrameInput SampleInput(IInput input, WindowLayout layout)
     {
         var (game, inside) = layout.WindowToGame(input.MousePosition);
+        var keys = new KeyboardFrame(
+            LeftPressed: input.WasKeyPressedThisFrame(KeyCode.Left),
+            LeftHeld: input.IsKeyCurrentlyPressed(KeyCode.Left),
+            RightPressed: input.WasKeyPressedThisFrame(KeyCode.Right),
+            RightHeld: input.IsKeyCurrentlyPressed(KeyCode.Right),
+            UpPressed: input.WasKeyPressedThisFrame(KeyCode.Up),
+            UpHeld: input.IsKeyCurrentlyPressed(KeyCode.Up),
+            SpacePressed: input.WasKeyPressedThisFrame(KeyCode.Space),
+            SpaceHeld: input.IsKeyCurrentlyPressed(KeyCode.Space),
+            APressed: input.WasKeyPressedThisFrame(KeyCode.A),
+            AHeld: input.IsKeyCurrentlyPressed(KeyCode.A),
+            PPressed: input.WasKeyPressedThisFrame(KeyCode.P));
         return new FrameInput(
             LeftPressed: input.WasMousePressedThisFrame(MouseButton.Left),
             LeftReleased: input.WasMouseReleasedThisFrame(MouseButton.Left),
@@ -141,7 +161,8 @@ public sealed class SuitShootApp : IApplication
             RightReleased: input.WasMouseReleasedThisFrame(MouseButton.Right),
             RightHeld: input.IsMouseCurrentlyPressed(MouseButton.Right),
             MousePosition: game,
-            MouseOverWindow: input.IsMouseOverWindow && inside);
+            MouseOverWindow: input.IsMouseOverWindow && inside,
+            Keys: keys);
     }
 
     /// <summary>
@@ -371,8 +392,7 @@ public sealed class SuitShootApp : IApplication
         float timeSinceLastDrawSeconds,
         float timeSinceLastUpdateSeconds)
     {
-        // The last step's requests, in 2009 call order (painter's). Without the smoke screen the list is empty and
-        // Rendering's clear leaves the screen black.
+        // The last step's requests, in 2009 call order (painter's).
         _requests.ReplayInto(_sprites);
         _renderer.Submit(drawing, _stage, _sprites.Flush());
     }

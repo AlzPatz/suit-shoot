@@ -104,6 +104,49 @@ public class StepInputTests
         Assert.False(new StepInputState(false, false, false, false, false, false, Vector2.Zero).MouseOverWindow);
     }
 
+    // Space went down and up within one frame: the press edge without the held flag.
+    private static readonly KeyboardFrame SpaceTap = new KeyboardFrame() with { SpacePressed = true };
+
+    [Fact]
+    public void SpacePressInZeroStepFrame_SeenByNextStep_ThenOnlyIfHeld()
+    {
+        var input = new StepInput([]);
+
+        input.Frame(Nothing with { Keys = SpaceTap }); // a frame that runs no step: pressed and released within it
+        input.Frame(Nothing);                          // next frame, the key is no longer down
+
+        Assert.True(input.Consume(1).Keys.Space);
+        Assert.False(input.Consume(2).Keys.Space);
+
+        // Held: every step sees it while it is held.
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { SpaceHeld = true } });
+        Assert.True(input.Consume(3).Keys.Space);
+        Assert.True(input.Consume(4).Keys.Space);
+        input.Frame(Nothing);
+        Assert.False(input.Consume(5).Keys.Space);
+    }
+
+    [Fact]
+    public void EveryKeyEdge_IsLatchedAndCleared()
+    {
+        var input = new StepInput([]);
+        input.Frame(Nothing with { Keys = new KeyboardFrame(true, false, true, false, true, false, true, false, true, false, true) });
+        input.Frame(Nothing);
+
+        Assert.Equal(new KeyboardState(true, true, true, true, true, true), input.Consume(1).Keys);
+        Assert.Equal(default(KeyboardState), input.Consume(2).Keys);
+    }
+
+    [Fact]
+    public void PausePressed_LivesForExactlyOneStep()
+    {
+        var input = new StepInput([]);
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { PPressed = true } });
+
+        Assert.True(input.Consume(1).Keys.PausePressed);
+        Assert.False(input.Consume(2).Keys.PausePressed);
+    }
+
     [Fact]
     public void Autoclick_FiresOnceOnItsTick_AtWindowCentre()
     {

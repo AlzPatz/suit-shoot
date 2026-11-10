@@ -27,10 +27,10 @@ public sealed class PlayerModel
     private readonly List<PlayerWarning> warnings = new();
 
     /// <summary>frmSuitShoot.cs:61, set at :1466.</summary>
-    public double PlayerYInitial { get; private set; }
+    public double PlayerYInitial { get; internal set; } // (internal set: draw tests place the ship)
 
-    public double PlayerX { get; private set; } // frmSuitShoot.cs:271
-    public double PlayerY { get; private set; } // frmSuitShoot.cs:272
+    public double PlayerX { get; internal set; } // frmSuitShoot.cs:271 (internal set: draw tests place the ship)
+    public double PlayerY { get; internal set; } // frmSuitShoot.cs:272 (internal set: draw tests place the ship)
     public double PlayerXSpeed { get; private set; } // frmSuitShoot.cs:273
     public double PlayerYSpeed { get; private set; } // frmSuitShoot.cs:274
 
@@ -45,7 +45,7 @@ public sealed class PlayerModel
     public double LinearShield { get; private set; } // frmSuitShoot.cs:301
 
     public int ShipHitCount { get; private set; } // frmSuitShoot.cs:305
-    public bool boolShipHit { get; private set; } // frmSuitShoot.cs:306
+    public bool boolShipHit { get; internal set; } // frmSuitShoot.cs:306 (internal set: draw tests set the hit flash)
     public int shipJudderMovement { get; private set; } // frmSuitShoot.cs:308
 
     public double RealGunEnergy { get; private set; } // frmSuitShoot.cs:338 (mutable state, starts at GameConstants.RealGunEnergy)

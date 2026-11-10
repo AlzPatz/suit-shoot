@@ -22,6 +22,12 @@ public interface ISpriteDraw
     void FillGradientEllipse(Argb centre, Argb surround, Rect rect);
 
     /// <summary>
+    /// A vertical two-colour <c>LinearGradientBrush</c> fill (the ship's engine, frmSuitShoot.cs:5459-5466):
+    /// <paramref name="top"/> along the rect's top edge blending to <paramref name="bottom"/> along its bottom edge.
+    /// </summary>
+    void FillGradientRectangle(Argb top, Argb bottom, Rect rect);
+
+    /// <summary>
     /// <c>Graphics.DrawString(string, Font, Brush, Point)</c> (e.g. frmSuitShoot.cs:5961-5962), anchored top-left at
     /// (x, y): every 2009 call passes a <c>Point</c>. The glyphs are white and take <paramref name="colour"/> (the
     /// brush) as their tint.
@@ -175,6 +181,28 @@ public sealed class SpriteBatch(TextureTable textures, IReadOnlyDictionary<strin
         }
 
         _pending.Add(new ColouredShape(positions, colours, indices, 0f));
+    }
+
+    /// <summary>
+    /// The engine's <c>LinearGradientBrush</c> fill (frmSuitShoot.cs:5459-5466) as one quad: corners TL, TR, BL, BR
+    /// (as <see cref="FillRectangle"/>) tinted [top, top, bottom, bottom], so the colour blends top → bottom per
+    /// vertex (FillType.Coloured). The 2009 brush tiled its blend every 5 or 32 px with a moving phase; this is a
+    /// single blend over the rect.
+    /// </summary>
+    public void FillGradientRectangle(Argb top, Argb bottom, Rect rect)
+    {
+        var topTint = top.ToTint();
+        var bottomTint = bottom.ToTint();
+        _pending.Add(new ColouredShape(
+            [
+                CoordinateHelper.GameToScreen(rect.X, rect.Y),
+                CoordinateHelper.GameToScreen(rect.X + rect.W, rect.Y),
+                CoordinateHelper.GameToScreen(rect.X, rect.Y + rect.H),
+                CoordinateHelper.GameToScreen(rect.X + rect.W, rect.Y + rect.H),
+            ],
+            [topTint, topTint, bottomTint, bottomTint],
+            QuadIndices,
+            0f));
     }
 
     /// <summary>

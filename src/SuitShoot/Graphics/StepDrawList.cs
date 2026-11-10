@@ -21,6 +21,9 @@ public sealed record LineRequest(Argb Colour, float X1, float Y1, float X2, floa
 /// <summary>A recorded <see cref="ISpriteDraw.FillGradientEllipse"/>.</summary>
 public sealed record GradientEllipseRequest(Argb Centre, Argb Surround, Rect Rect) : SceneRequest;
 
+/// <summary>A recorded <see cref="ISpriteDraw.FillGradientRectangle"/>.</summary>
+public sealed record GradientRectangleRequest(Argb Top, Argb Bottom, Rect Rect) : SceneRequest;
+
 /// <summary>A recorded <see cref="ISpriteDraw.DrawString"/>.</summary>
 public sealed record StringRequest(GameFont Font, string Text, Argb Colour, float X, float Y) : SceneRequest;
 
@@ -56,6 +59,9 @@ public sealed class StepDrawList : ISpriteDraw
     public void FillGradientEllipse(Argb centre, Argb surround, Rect rect) =>
         _requests.Add(new GradientEllipseRequest(centre, surround, rect));
 
+    public void FillGradientRectangle(Argb top, Argb bottom, Rect rect) =>
+        _requests.Add(new GradientRectangleRequest(top, bottom, rect));
+
     public void DrawString(GameFont font, string text, Argb colour, float x, float y) =>
         _requests.Add(new StringRequest(font, text, colour, x, y));
 
@@ -83,6 +89,9 @@ public sealed class StepDrawList : ISpriteDraw
                     break;
                 case GradientEllipseRequest r:
                     batch.FillGradientEllipse(r.Centre, r.Surround, r.Rect);
+                    break;
+                case GradientRectangleRequest r:
+                    batch.FillGradientRectangle(r.Top, r.Bottom, r.Rect);
                     break;
                 case StringRequest r:
                     batch.DrawString(r.Font, r.Text, r.Colour, r.X, r.Y);

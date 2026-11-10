@@ -5,9 +5,10 @@ using Yak2D;
 namespace SuitShoot.Tests;
 
 /// <summary>
-/// A test <see cref="IInput"/> built with <see cref="DispatchProxy"/>: the mouse members <see cref="SuitShootApp.SampleInput"/>
-/// reads answer from the settable properties here; every other <see cref="IInput"/> member (keyboard, gamepad, lists,
-/// the raw snapshot) returns its type's default without being named.
+/// A test <see cref="IInput"/> built with <see cref="DispatchProxy"/>: the mouse and key members
+/// <see cref="SuitShootApp.SampleInput"/> reads answer from the settable properties and key sets here (keys default to
+/// not pressed); every other <see cref="IInput"/> member (gamepad, lists, the raw snapshot) returns its type's default
+/// without being named.
 /// </summary>
 public class FakeInput : DispatchProxy
 {
@@ -26,6 +27,15 @@ public class FakeInput : DispatchProxy
     public Vector2 Position { get; set; }
 
     public bool OverWindow { get; set; }
+
+    /// <summary>Keys answered true by <c>WasKeyPressedThisFrame</c>.</summary>
+    public HashSet<KeyCode> KeysPressed { get; } = [];
+
+    /// <summary>Keys answered true by <c>IsKeyCurrentlyPressed</c>.</summary>
+    public HashSet<KeyCode> KeysHeld { get; } = [];
+
+    /// <summary>Keys answered true by <c>WasKeyReleasedThisFrame</c>.</summary>
+    public HashSet<KeyCode> KeysReleased { get; } = [];
 
     public static (IInput Input, FakeInput Fake) Create()
     {
@@ -55,6 +65,12 @@ public class FakeInput : DispatchProxy
                 return Position;
             case "get_IsMouseOverWindow":
                 return OverWindow;
+            case "WasKeyPressedThisFrame":
+                return KeysPressed.Contains((KeyCode)args![0]!);
+            case "IsKeyCurrentlyPressed":
+                return KeysHeld.Contains((KeyCode)args![0]!);
+            case "WasKeyReleasedThisFrame":
+                return KeysReleased.Contains((KeyCode)args![0]!);
             default:
                 if (method.ReturnType == typeof(void))
                 {

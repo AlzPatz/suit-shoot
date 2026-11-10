@@ -1,9 +1,15 @@
 using System.Numerics;
 using SuitShoot.Engine;
+using SuitShoot.Screens;
+using Yak2D;
 
 namespace SuitShoot.Tests;
 
-/// <summary><see cref="SuitShootApp.SampleInput"/>: yak2d's mouse members to a <see cref="FrameInput"/>, over <see cref="FakeInput"/>.</summary>
+/// <summary>
+/// <see cref="SuitShootApp.SampleInput"/>: yak2d's mouse and key members to a <see cref="FrameInput"/>, over
+/// <see cref="FakeInput"/>, and on through <see cref="StepInput"/> and <see cref="GameScreen.ToInputState"/> to the
+/// game's <see cref="Game.InputState"/>.
+/// </summary>
 public class SampleInputTests
 {
     // A 300x510 window: the letterbox mapping is the identity.
@@ -92,5 +98,131 @@ public class SampleInputTests
         var bar = SuitShootApp.SampleInput(input, layout);
         Assert.False(bar.MouseOverWindow);
         Assert.Equal(expectedButtons, Buttons(bar));
+    }
+
+    // ---- The real input path to the game's InputState (playbook gotcha 4) ----------------------------------------
+
+    /// <summary>One frame sampled from the fake, latched and consumed by one step, as GameLoop does.</summary>
+    private static StepInputState OneStep(IInput input, WindowLayout layout)
+    {
+        var latch = new StepInput();
+        latch.Frame(SuitShootApp.SampleInput(input, layout));
+        return latch.Consume(1);
+    }
+
+    [Fact]
+    public void NoKeys_AllKeyFlagsFalse()
+    {
+        var (input, _) = FakeInput.Create();
+        Assert.Equal(default(KeyboardFrame), SuitShootApp.SampleInput(input, Identity).Keys);
+    }
+
+    [Fact]
+    public void SpaceHeld_IsFire()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysHeld.Add(KeyCode.Space);
+
+        Assert.True(SuitShootApp.SampleInput(input, Identity).Keys.SpaceHeld);
+        var state = OneStep(input, Identity);
+        Assert.True(state.Keys.Space);
+        var game = GameScreen.ToInputState(state, null);
+        Assert.True(game.Fire); // frmSuitShoot.cs:6354
+        Assert.True(game.Firing);
+        Assert.False(game.Left || game.Right || game.Thrust || game.SuperGun || game.MouseLeft);
+    }
+
+    [Fact]
+    public void LeftHeld_IsLeft()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysHeld.Add(KeyCode.Left);
+
+        Assert.True(SuitShootApp.SampleInput(input, Identity).Keys.LeftHeld);
+        var game = GameScreen.ToInputState(OneStep(input, Identity), null);
+        Assert.True(game.Left); // frmSuitShoot.cs:6245
+        Assert.False(game.Right || game.Firing);
+    }
+
+    [Fact]
+    public void RightUpAndA_AreRightThrustSuperGun()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysHeld.Add(KeyCode.Right);
+        fake.KeysHeld.Add(KeyCode.Up);
+        fake.KeysPressed.Add(KeyCode.A);
+
+        var game = GameScreen.ToInputState(OneStep(input, Identity), null);
+        Assert.True(game.Right); // frmSuitShoot.cs:6244
+        Assert.True(game.Thrust); // frmSuitShoot.cs:6246-6248
+        Assert.True(game.Thrusting);
+        Assert.True(game.SuperGun); // frmSuitShoot.cs:6355
+    }
+
+    /// <summary>
+    /// A 600×1020 window is exactly 2× with no letterbox (X 0, W 600), so its centre (300, 510) maps to game X 150
+    /// exactly: (300 − 0)·300/600.
+    /// </summary>
+    [Fact]
+    public void MouseAtCentreOf600x1020Window_IsGameX150_AndMoves()
+    {
+        var layout = WindowLayout.Fit(600, 1020);
+        Assert.Equal(0, layout.X);
+        Assert.Equal(600, layout.W);
+        var (input, fake) = FakeInput.Create();
+        fake.Position = new Vector2(300f, 510f);
+        fake.OverWindow = true;
+
+        var state = OneStep(input, layout);
+        Assert.Equal(150f, state.MousePosition.X);
+        Assert.True(state.MouseOverWindow);
+
+        var game = GameScreen.ToInputState(state, Vector2.Zero);
+        Assert.True(game.MouseMoved); // frmSuitShoot.cs:6761
+        Assert.Equal(150.0, game.MouseX); // frmSuitShoot.cs:6763
+
+        // No previous position (the first step) or an unchanged one is not a MouseMove.
+        Assert.False(GameScreen.ToInputState(state, null).MouseMoved);
+        Assert.False(GameScreen.ToInputState(state, state.MousePosition).MouseMoved);
+    }
+
+    [Fact]
+    public void LeftMousePressEdge_IsFire()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.LeftPressed = true;
+
+        var game = GameScreen.ToInputState(OneStep(input, Identity), null);
+        Assert.True(game.MouseLeft); // frmSuitShoot.cs:6784
+        Assert.True(game.Firing);
+    }
+
+    [Fact]
+    public void RightMouseHeld_IsThrust()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.RightHeld = true;
+
+        var game = GameScreen.ToInputState(OneStep(input, Identity), null);
+        Assert.True(game.MouseRight); // frmSuitShoot.cs:6785-6787
+        Assert.True(game.Thrusting);
+    }
+
+    [Fact]
+    public void PPressEdge_IsPausePressedForExactlyOneStep()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.P);
+        var latch = new StepInput();
+
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        Assert.True(latch.Consume(1).Keys.PausePressed);
+        Assert.False(latch.Consume(2).Keys.PausePressed);
+
+        // Held without a new press edge does not pause again.
+        fake.KeysPressed.Clear();
+        fake.KeysHeld.Add(KeyCode.P);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        Assert.False(latch.Consume(3).Keys.PausePressed);
     }
 }

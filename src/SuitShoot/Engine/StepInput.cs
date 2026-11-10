@@ -4,9 +4,33 @@ using SuitShoot.Tools;
 namespace SuitShoot.Engine;
 
 /// <summary>
+/// One engine frame's game keys: this frame's pressed edges and the held flags of Left/Right (frmSuitShoot.cs:6244-6245),
+/// Up (thrust, :6246-6248), Space (fire, :6354) and A (super gun, :6355), and the pressed edge of P (pause, :6610).
+/// </summary>
+public readonly record struct KeyboardFrame(
+    bool LeftPressed,
+    bool LeftHeld,
+    bool RightPressed,
+    bool RightHeld,
+    bool UpPressed,
+    bool UpHeld,
+    bool SpacePressed,
+    bool SpaceHeld,
+    bool APressed,
+    bool AHeld,
+    bool PPressed);
+
+/// <summary>
+/// The game keys one step sees: each of Left/Right/Up/Space/A is "held now, or pressed since the last step" (a tap
+/// shorter than a step is not lost); <see cref="PausePressed"/> is the latched edge of P (frmSuitShoot.cs:6610) and
+/// lives for exactly one step.
+/// </summary>
+public readonly record struct KeyboardState(bool Left, bool Right, bool Up, bool Space, bool A, bool PausePressed);
+
+/// <summary>
 /// What one engine frame reports for the mouse: this frame's edges, the held state, the position in game pixels (the
 /// real mouse is mapped from window pixels through <see cref="WindowLayout"/> first; 300×510, top-left origin, y down)
-/// and whether the mouse is over the game picture (false in the letterbox bars).
+/// and whether the mouse is over the game picture (false in the letterbox bars); plus the frame's game keys.
 /// </summary>
 public readonly record struct FrameInput(
     bool LeftPressed,
@@ -16,11 +40,12 @@ public readonly record struct FrameInput(
     bool RightReleased,
     bool RightHeld,
     Vector2 MousePosition,
-    bool MouseOverWindow = false);
+    bool MouseOverWindow = false,
+    KeyboardFrame Keys = default);
 
 /// <summary>
 /// The input one fixed step sees: the pressed/released flags live for exactly one step. <see cref="MousePosition"/> is
-/// in game pixels (300×510, top-left origin, y down), the game's own coordinates.
+/// in game pixels (300×510, top-left origin, y down), the game's own coordinates. <see cref="Keys"/> are the game keys.
 /// </summary>
 public readonly record struct StepInputState(
     bool LeftPressed,
@@ -30,7 +55,8 @@ public readonly record struct StepInputState(
     bool RightReleased,
     bool RightHeld,
     Vector2 MousePosition,
-    bool MouseOverWindow = false);
+    bool MouseOverWindow = false,
+    KeyboardState Keys = default);
 
 /// <summary>
 /// Per-step input latch. Each frame ORs its pressed/released edges into the latch and overwrites the held flags, the
@@ -53,6 +79,19 @@ public sealed class StepInput
     private bool _rightHeld;
     private Vector2 _mouse;
     private bool _overWindow;
+
+    // Game keys: pressed edges latch until a step consumes them; held flags are overwritten each frame (as the mouse).
+    private bool _keyLeftPressed;
+    private bool _keyRightPressed;
+    private bool _keyUpPressed;
+    private bool _keySpacePressed;
+    private bool _keyAPressed;
+    private bool _keyPPressed;
+    private bool _keyLeftHeld;
+    private bool _keyRightHeld;
+    private bool _keyUpHeld;
+    private bool _keySpaceHeld;
+    private bool _keyAHeld;
 
     // SUITSHOOT_INPUT_SCRIPT state: held from a scripted press until a scripted release; the position from the first move.
     private bool _scriptHeld;
@@ -102,6 +141,19 @@ public sealed class StepInput
         _rightHeld = f.RightHeld;
         _mouse = f.MousePosition;
         _overWindow = f.MouseOverWindow;
+
+        var k = f.Keys;
+        _keyLeftPressed |= k.LeftPressed;
+        _keyRightPressed |= k.RightPressed;
+        _keyUpPressed |= k.UpPressed;
+        _keySpacePressed |= k.SpacePressed;
+        _keyAPressed |= k.APressed;
+        _keyPPressed |= k.PPressed;
+        _keyLeftHeld = k.LeftHeld;
+        _keyRightHeld = k.RightHeld;
+        _keyUpHeld = k.UpHeld;
+        _keySpaceHeld = k.SpaceHeld;
+        _keyAHeld = k.AHeld;
     }
 
     /// <summary>
@@ -110,12 +162,25 @@ public sealed class StepInput
     /// </summary>
     public StepInputState Consume(int stepTick)
     {
+        var keys = new KeyboardState(
+            Left: _keyLeftPressed || _keyLeftHeld,
+            Right: _keyRightPressed || _keyRightHeld,
+            Up: _keyUpPressed || _keyUpHeld,
+            Space: _keySpacePressed || _keySpaceHeld,
+            A: _keyAPressed || _keyAHeld,
+            PausePressed: _keyPPressed);
         var state = new StepInputState(
-            _leftPressed, _leftReleased, _leftHeld, _rightPressed, _rightReleased, _rightHeld, _mouse, _overWindow);
+            _leftPressed, _leftReleased, _leftHeld, _rightPressed, _rightReleased, _rightHeld, _mouse, _overWindow, keys);
         _leftPressed = false;
         _leftReleased = false;
         _rightPressed = false;
         _rightReleased = false;
+        _keyLeftPressed = false;
+        _keyRightPressed = false;
+        _keyUpPressed = false;
+        _keySpacePressed = false;
+        _keyAPressed = false;
+        _keyPPressed = false;
 
         if (_autoclick.Contains(stepTick))
         {
