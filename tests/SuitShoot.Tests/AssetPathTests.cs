@@ -36,6 +36,35 @@ public class AssetPathTests
         }
     }
 
+    [Fact]
+    public void EveryGameFont_FntAndPage_AreInTheBuildOutput()
+    {
+        foreach (var (name, _) in GameFonts.All)
+        {
+            var fnt = Path.Combine(AppContext.BaseDirectory, "assets", "fonts", name + ".fnt");
+            Assert.True(File.Exists(fnt), $"missing {fnt}");
+            Assert.Contains($"file=\"{name}_0.png\"", File.ReadAllLines(fnt).Single(l => l.StartsWith("page ", StringComparison.Ordinal)));
+
+            var page = Path.Combine(AppContext.BaseDirectory, "assets", "fonts", name + "_0.png");
+            Assert.True(File.Exists(page), $"missing {page}");
+            Assert.Equal((256, 256), PngHeader.ReadSize(page));
+
+            // Where yak2d loads the page: <TextureFolderRoot>/fonts/<name>_0.png (GameFonts.PageYakName).
+            var yakPath = Path.Combine(AppContext.BaseDirectory, SuitShootApp.TextureFolderRoot, "fonts", name + "_0.png");
+            Assert.True(File.Exists(yakPath), $"missing {yakPath}");
+            Assert.Equal((256, 256), PngHeader.ReadSize(yakPath));
+        }
+    }
+
+    [Theory]
+    [InlineData("LiberationSans-LICENSE.txt")]
+    [InlineData("Xirod-CC0.txt")]
+    public void FontLicences_SitBesideTheBitmaps(string file)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "assets", "fonts", "licences", file);
+        Assert.True(File.Exists(path), $"missing {path}");
+    }
+
     [Theory]
     [InlineData("happy.wav")]
     [InlineData("git.wav")]

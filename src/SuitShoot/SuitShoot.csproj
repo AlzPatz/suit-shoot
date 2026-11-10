@@ -20,6 +20,10 @@
   <!-- The 2009 art and music (assets/manifest.json, assets/images, assets/audio) copied to the output as assets/**. -->
   <ItemGroup>
     <None Include="..\..\assets\**" Link="assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The font page pngs again, under yak2d's texture root (assets/images), so the sprite layer loads them as
+         textures "fonts/<font>_0" (GameFonts.PageYakName). Same source files linked twice; nothing is duplicated in
+         the repo. -->
+    <None Include="..\..\assets\fonts\*_0.png" Link="assets\images\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The game references the flow library, never the other way round. -->

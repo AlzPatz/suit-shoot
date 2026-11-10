@@ -21,6 +21,9 @@ public sealed record LineRequest(Argb Colour, float X1, float Y1, float X2, floa
 /// <summary>A recorded <see cref="ISpriteDraw.FillGradientEllipse"/>.</summary>
 public sealed record GradientEllipseRequest(Argb Centre, Argb Surround, Rect Rect) : SceneRequest;
 
+/// <summary>A recorded <see cref="ISpriteDraw.DrawString"/>.</summary>
+public sealed record StringRequest(GameFont Font, string Text, Argb Colour, float X, float Y) : SceneRequest;
+
 /// <summary>
 /// The draw requests of one fixed step. The 2009 code drew inside its loop pass (frmSuitShoot.cs:4958-6070); here
 /// the step records into this list, the loop clears it at the start of each step, and every frame replays the list
@@ -53,6 +56,9 @@ public sealed class StepDrawList : ISpriteDraw
     public void FillGradientEllipse(Argb centre, Argb surround, Rect rect) =>
         _requests.Add(new GradientEllipseRequest(centre, surround, rect));
 
+    public void DrawString(GameFont font, string text, Argb colour, float x, float y) =>
+        _requests.Add(new StringRequest(font, text, colour, x, y));
+
     /// <summary>Calls the matching <see cref="SpriteBatch"/> method for every request, in recording order.</summary>
     public void ReplayInto(SpriteBatch batch)
     {
@@ -77,6 +83,9 @@ public sealed class StepDrawList : ISpriteDraw
                     break;
                 case GradientEllipseRequest r:
                     batch.FillGradientEllipse(r.Centre, r.Surround, r.Rect);
+                    break;
+                case StringRequest r:
+                    batch.DrawString(r.Font, r.Text, r.Colour, r.X, r.Y);
                     break;
             }
         }

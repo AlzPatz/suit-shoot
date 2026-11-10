@@ -20,6 +20,13 @@ public interface ISpriteDraw
     void DrawLine(Argb colour, float x1, float y1, float x2, float y2);
 
     void FillGradientEllipse(Argb centre, Argb surround, Rect rect);
+
+    /// <summary>
+    /// <c>Graphics.DrawString(string, Font, Brush, Point)</c> (e.g. frmSuitShoot.cs:5961-5962), anchored top-left at
+    /// (x, y): every 2009 call passes a <c>Point</c>. The glyphs are white and take <paramref name="colour"/> (the
+    /// brush) as their tint.
+    /// </summary>
+    void DrawString(GameFont font, string text, Argb colour, float x, float y);
 }
 
 /// <summary>One flushed draw; <see cref="Depth"/> is the assigned yak2d depth, unique and strictly decreasing.</summary>
@@ -38,9 +45,11 @@ public sealed record ColouredShape(Vector2[] Positions, Tint[] Colours, int[] In
 
 /// <summary>
 /// Collects one frame's draws and turns them into <see cref="DrawItem"/>s. Pure: no yak2d types. Every vertex
-/// position goes through <see cref="CoordinateHelper.GameToScreen(float, float)"/>.
+/// position goes through <see cref="CoordinateHelper.GameToScreen(float, float)"/>. Text needs the fonts of
+/// <see cref="GameFonts.Load"/>; a batch built without them draws everything but text.
 /// </summary>
-public sealed class SpriteBatch(TextureTable textures) : ISpriteDraw
+public sealed class SpriteBatch(TextureTable textures, IReadOnlyDictionary<string, BitmapFont>? fonts = null)
+    : ISpriteDraw
 {
     /// <summary>Rim vertices of the <see cref="FillGradientEllipse"/> triangle fan.</summary>
     public const int RimVertices = 36;
@@ -169,6 +178,39 @@ public sealed class SpriteBatch(TextureTable textures) : ISpriteDraw
     }
 
     /// <summary>
+    /// <c>Graphics.DrawString(string, Font, Brush, Point)</c> (frmSuitShoot.cs:5961-5962): one quad per character on
+    /// the font's page "fonts/&lt;name&gt;_0", at the game rect (x + xoffset, y + yoffset, width, height) from the line
+    /// top, then x advances by xadvance. No scaling (each font is baked at its game size) and no rounding (2009 passed
+    /// whole <c>Point</c>s and glyph metrics are whole, so glyphs land on whole pixels). A character the font lacks
+    /// draws as '#'; a space draws its transparent 1×1 glyph, so the quad count is the text length. Glyphs are white
+    /// and take the brush colour as tint (fonts asset index.md "Pixels").
+    /// </summary>
+    public void DrawString(GameFont font, string text, Argb colour, float x, float y)
+    {
+        var f = Font(font);
+        var texture = GameFonts.PageYakName(f);
+        var tint = colour.ToTint();
+        var xCur = x;
+        foreach (var c in text)
+        {
+            var g = f.TryGetGlyph(c, out var glyph) ? glyph : f.Fallback;
+            AddQuad(
+                texture,
+                new Rect(xCur + g.XOffset, y + g.YOffset, g.Width, g.Height),
+                [new(g.U0, g.V0), new(g.U1, g.V0), new(g.U0, g.V1), new(g.U1, g.V1)],
+                tint);
+            xCur += g.XAdvance;
+        }
+    }
+
+    /// <summary>
+    /// The width of <paramref name="text"/> in <paramref name="font"/>: the plain sum of xadvances, with no GDI+
+    /// <c>MeasureString</c> pad (fonts asset index.md "MeasureString offset"), so text centred as
+    /// frmSuitShoot.cs:5962 does may sit 1–3 px off 2009.
+    /// </summary>
+    public int MeasureString(GameFont font, string text) => Font(font).MeasureString(text);
+
+    /// <summary>
     /// Ends the frame: items in submission order (painter's, the 2009 call order; no sort). Item i of n gets yak2d
     /// Depth (n − i) / (n + 1): unique, strictly decreasing, strictly inside (0, 1), all on layer 0. Clears the
     /// pending list.
@@ -186,7 +228,20 @@ public sealed class SpriteBatch(TextureTable textures) : ISpriteDraw
         return items;
     }
 
-    // dest in game pixels; src in png pixels. UVs = src / png size (top-left origin, unflipped).
+    private BitmapFont Font(GameFont font)
+    {
+        if (fonts is null)
+        {
+            throw new InvalidOperationException("this SpriteBatch has no fonts");
+        }
+
+        var name = GameFonts.FileFor(font);
+        return fonts.TryGetValue(name, out var f)
+            ? f
+            : throw new KeyNotFoundException($"font '{name}' is not loaded");
+    }
+
+    // dest in game pixels; src in png pixels. UVs = src / png size (top-left origin, unflipped). Images are untinted.
     private void AddQuad(string png, Rect dest, Rect src)
     {
         var image = textures.Image(png);
@@ -195,16 +250,26 @@ public sealed class SpriteBatch(TextureTable textures) : ISpriteDraw
         var u1 = (src.X + src.W) / image.Width;
         var v1 = (src.Y + src.H) / image.Height;
 
-        _pending.Add(new SpriteQuad(
+        AddQuad(
             TextureTable.YakName(png),
+            dest,
+            [new(u0, v0), new(u1, v0), new(u0, v1), new(u1, v1)],
+            new Tint(1f, 1f, 1f, 1f));
+    }
+
+    // dest in game pixels; uvs in the corner order TL, TR, BL, BR; texture is the yak2d texture name.
+    private void AddQuad(string texture, Rect dest, Vector2[] uvs, Tint tint)
+    {
+        _pending.Add(new SpriteQuad(
+            texture,
             [
                 CoordinateHelper.GameToScreen(dest.X, dest.Y),
                 CoordinateHelper.GameToScreen(dest.X + dest.W, dest.Y),
                 CoordinateHelper.GameToScreen(dest.X, dest.Y + dest.H),
                 CoordinateHelper.GameToScreen(dest.X + dest.W, dest.Y + dest.H),
             ],
-            [new(u0, v0), new(u1, v0), new(u0, v1), new(u1, v1)],
-            new Tint(1f, 1f, 1f, 1f),
+            uvs,
+            tint,
             0f));
     }
 }

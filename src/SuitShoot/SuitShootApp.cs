@@ -11,7 +11,7 @@ namespace SuitShoot;
 /// <summary>
 /// The yak2d application shell: a 300×510 logical screen (GAMEWIDTH 300, GAMEHEIGHT 450 + BOTTOMBARHEIGHT 60,
 /// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1), the sprite layer
-/// (<see cref="SpriteBatch"/>) and the music (<see cref="MusicPlayer"/> over MiniAudioEx; with no audio device the
+/// (<see cref="SpriteBatch"/>, including the 2009 text as BMFont glyphs, <see cref="GameFonts"/>) and the music (<see cref="MusicPlayer"/> over MiniAudioEx; with no audio device the
 /// game runs silent after one stderr line). There are no game screens yet: the screen is black, or the debug smoke
 /// screen (which loops happy.wav) with SUITSHOOT_DEBUG=1.
 /// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
@@ -47,6 +47,8 @@ public sealed class SuitShootApp : IApplication
     // The sprite layer: each step records into _requests; each frame replays the last step's list into _sprites and
     // submits the flushed items through _renderer.
     private TextureTable _textures = null!;
+    // The eight baked fonts (frmSuitShoot.cs:184-198), keyed by file name.
+    private IReadOnlyDictionary<string, BitmapFont> _fonts = null!;
     private SpriteBatch _sprites = null!;
     private readonly StepDrawList _requests = new();
     private Yak2DSpriteRenderer _renderer = null!;
@@ -96,7 +98,8 @@ public sealed class SuitShootApp : IApplication
     {
         var input = new StepInput(AutoclickSettings.FromEnvironment().Ticks, InputScriptSettings.FromEnvironment().Events);
         _textures = TextureTable.Load(Path.Combine(AppContext.BaseDirectory, ManifestPath));
-        _sprites = new SpriteBatch(_textures);
+        _fonts = GameFonts.Load(AppContext.BaseDirectory);
+        _sprites = new SpriteBatch(_textures, _fonts);
 
         // No audio device: the silent backend and exactly one "audio unavailable: ..." line on stderr.
         _audio = SoundStartup.Create(MiniAudioBackend.InitializeContext, () => new MiniAudioBackend(), Console.Error);
@@ -172,6 +175,8 @@ public sealed class SuitShootApp : IApplication
         // Every non-extra manifest png, point sampled, no mipmaps.
         _renderer = new Yak2DSpriteRenderer();
         _renderer.LoadTextures(services.Surfaces, _textures);
+        // The font pages, also point sampled with no mipmaps (fonts asset index.md "Point sampling").
+        _renderer.LoadFontPages(services.Surfaces, _fonts);
 
         _stage = services.Stages.CreateDrawStage();
         // Virtual resolution 300x510, zoom 1: one yak2d unit is one 2009 game pixel (centre origin, y up;

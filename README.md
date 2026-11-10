@@ -27,7 +27,9 @@ asset folders against the current directory. Without a working audio device the 
 ## Assets
 
 `assets/` holds the 2009 art (straight-alpha PNGs, described by `assets/manifest.json` from the art asset) and music
-(`assets/audio/*.wav`). The build copies it to the output folder as `assets/**`.
+(`assets/audio/*.wav`). The build copies it to the output folder as `assets/**`. `assets/fonts/` holds the 2009 text
+fonts as BMFont files (`.fnt` plus one 256×256 page PNG each, Arial as Liberation Sans and Xirod), with their licences
+in `assets/fonts/licences/`.
 
 ## Window
 
@@ -49,7 +51,7 @@ asset folders against the current directory. Without a working audio device the 
 | `SUITSHOOT_SHOT_EXIT` | `1` | Exit once every listed tick has been written. |
 | `SUITSHOOT_AUTOCLICK_TICKS` | `t1,t2,…` | A left-button release at the window centre (game px 150, 255) on each listed step. |
 | `SUITSHOOT_INPUT_SCRIPT` | `tick:press\|release\|move=X/Y,…` | A scripted mouse track, e.g. `91:move=150/400,100:press,160:release`. Positions are in 300×510 game pixels, top-left origin. From the first move on, the scripted position replaces the real mouse. |
-| `SUITSHOOT_DEBUG` | `1` exactly | Reserved for the 2009 debug keys (decision O1), which later stages enable only with this set. It also shows the smoke screen: one card per texture, 2 s each, plus the frame, line and gradient-ellipse primitives, and loops happy.wav. Any other value is off. |
+| `SUITSHOOT_DEBUG` | `1` exactly | Reserved for the 2009 debug keys (decision O1), which later stages enable only with this set. It also shows the smoke screen: one card per texture, 2 s each, plus the frame, line and gradient-ellipse primitives and one line of text per font, and loops happy.wav. Any other value is off. |
 
 **Check mode:** setting any of `SUITSHOOT_SHOT_DIR`, `SUITSHOOT_SHOT_TICKS`, `SUITSHOOT_SHOT_EXIT`,
 `SUITSHOOT_AUTOCLICK_TICKS` or `SUITSHOOT_INPUT_SCRIPT` to a non-empty value keeps the window at 1× (300×510) and

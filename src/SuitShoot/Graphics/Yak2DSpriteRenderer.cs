@@ -39,6 +39,31 @@ public sealed class Yak2DSpriteRenderer
         }
     }
 
+    /// <summary>
+    /// Loads each font's page png as texture "fonts/&lt;name&gt;_0" (<see cref="GameFonts.PageYakName"/>; the csproj
+    /// links the pages to assets/images/fonts/), after checking its IHDR is 256×256 (<see cref="BitmapFont.PageSize"/>).
+    /// <b>Point</b> sampled with no mipmaps: the fonts asset's index.md "Point sampling" rule, not the playbook's
+    /// POT → linear + mips rule, which would blur 7–11 px text.
+    /// </summary>
+    public void LoadFontPages(ISurfaces surfaces, IReadOnlyDictionary<string, BitmapFont> fonts)
+    {
+        foreach (var font in fonts.Values)
+        {
+            var pngPath = Path.Combine(
+                AppContext.BaseDirectory,
+                GameFonts.PageRelativePath(font.Name).Replace('/', Path.DirectorySeparatorChar));
+            var (width, height) = PngHeader.ReadSize(pngPath);
+            if (width != (int)BitmapFont.PageSize || height != (int)BitmapFont.PageSize)
+            {
+                throw new InvalidDataException(
+                    $"{font.PageTextureName(0)}.png is {width}x{height}, a font page is {BitmapFont.PageSize}x{BitmapFont.PageSize}");
+            }
+
+            var name = GameFonts.PageYakName(font);
+            _textures[name] = surfaces.LoadTexture(name, AssetSourceEnum.File, ImageFormat.PNG, SamplerType.Point, false);
+        }
+    }
+
     /// <summary>Submits the items of one <see cref="SpriteBatch.Flush"/> to the draw stage, all on layer 0.</summary>
     public void Submit(IDrawing drawing, IDrawStage stage, IReadOnlyList<DrawItem> items)
     {
