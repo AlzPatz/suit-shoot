@@ -133,8 +133,58 @@ public class StepInputTests
         input.Frame(Nothing with { Keys = new KeyboardFrame(true, false, true, false, true, false, true, false, true, false, true) });
         input.Frame(Nothing);
 
-        Assert.Equal(new KeyboardState(true, true, true, true, true, true), input.Consume(1).Keys);
+        // The Up edge is also reported on its own for the menu (frmSuitShoot.cs:6246), and any edge sets AnyPressed (:6238).
+        Assert.Equal(new KeyboardState(true, true, true, true, true, true, UpPressed: true, AnyPressed: true), input.Consume(1).Keys);
         Assert.Equal(default(KeyboardState), input.Consume(2).Keys);
+    }
+
+    [Fact]
+    public void MenuEdges_DownEnterAny_LiveForExactlyOneStep_AndAnyKeyEdgeSetsAnyPressed()
+    {
+        var input = new StepInput([]);
+
+        // Down (frmSuitShoot.cs:6273) in a frame that runs no step, Enter (:6300) in the next: both seen by one step.
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { DownPressed = true } });
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { EnterPressed = true } });
+        var first = input.Consume(1).Keys;
+        Assert.True(first.DownPressed);
+        Assert.True(first.EnterPressed);
+        Assert.True(first.AnyPressed);
+        Assert.False(first.UpPressed);
+        Assert.Equal(default(KeyboardState), input.Consume(2).Keys);
+
+        // The Up edge alone: UpPressed (the menu's KeyDown, :6246) and AnyPressed, for one step.
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { UpPressed = true } });
+        var up = input.Consume(3).Keys;
+        Assert.True(up.UpPressed);
+        Assert.True(up.AnyPressed);
+        Assert.False(input.Consume(4).Keys.UpPressed);
+
+        // A key the game does not name (the frame's own AnyPressed, :6238), and each named key edge, set AnyPressed.
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { AnyPressed = true } });
+        Assert.Equal(new KeyboardState(false, false, false, false, false, false, AnyPressed: true), input.Consume(5).Keys);
+        Assert.False(input.Consume(6).Keys.AnyPressed);
+
+        KeyboardFrame[] edges =
+        [
+            new KeyboardFrame() with { LeftPressed = true },
+            new KeyboardFrame() with { RightPressed = true },
+            new KeyboardFrame() with { SpacePressed = true },
+            new KeyboardFrame() with { APressed = true },
+            new KeyboardFrame() with { PPressed = true },
+            new KeyboardFrame() with { QPressed = true },
+        ];
+        int tick = 7;
+        foreach (var edge in edges)
+        {
+            input.Frame(Nothing with { Keys = edge });
+            Assert.True(input.Consume(tick++).Keys.AnyPressed, edge.ToString());
+            Assert.False(input.Consume(tick++).Keys.AnyPressed, edge.ToString());
+        }
+
+        // A held key with no new edge is not "any key pressed".
+        input.Frame(Nothing with { Keys = new KeyboardFrame() with { SpaceHeld = true } });
+        Assert.False(input.Consume(tick).Keys.AnyPressed);
     }
 
     [Fact]

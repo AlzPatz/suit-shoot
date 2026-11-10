@@ -6,7 +6,8 @@ namespace SuitShoot.Engine;
 /// <summary>
 /// One engine frame's game keys: this frame's pressed edges and the held flags of Left/Right (frmSuitShoot.cs:6244-6245),
 /// Up (thrust, :6246-6248), Space (fire, :6354) and A (super gun, :6355), the pressed edge of P (pause, :6610) and the
-/// pressed edge of Q (skip the title, :6618).
+/// pressed edge of Q (skip the title, :6618), and the menu's pressed edges of Down (:6273), Enter (:6300) and any key at
+/// all (the KeyDown of any key, :6238).
 /// </summary>
 public readonly record struct KeyboardFrame(
     bool LeftPressed,
@@ -20,16 +21,21 @@ public readonly record struct KeyboardFrame(
     bool APressed,
     bool AHeld,
     bool PPressed,
-    bool QPressed = false);
+    bool QPressed = false,
+    bool DownPressed = false,
+    bool EnterPressed = false,
+    bool AnyPressed = false);
 
 /// <summary>
 /// The game keys one step sees: each of Left/Right/Up/Space/A is "held now, or pressed since the last step" (a tap
 /// shorter than a step is not lost); <see cref="PausePressed"/> is the latched edge of P (frmSuitShoot.cs:6610) and
-/// <see cref="QPressed"/> the latched edge of Q (the title skip, frmSuitShoot.cs:6618); each lives for exactly one
-/// step.
+/// <see cref="QPressed"/> the latched edge of Q (the title skip, frmSuitShoot.cs:6618); the menu's KeyDown edges
+/// <see cref="UpPressed"/> (:6246), <see cref="DownPressed"/> (:6273), <see cref="EnterPressed"/> (:6300) and
+/// <see cref="AnyPressed"/> (any key went down, :6238); each edge lives for exactly one step.
 /// </summary>
 public readonly record struct KeyboardState(
-    bool Left, bool Right, bool Up, bool Space, bool A, bool PausePressed, bool QPressed = false);
+    bool Left, bool Right, bool Up, bool Space, bool A, bool PausePressed, bool QPressed = false,
+    bool UpPressed = false, bool DownPressed = false, bool EnterPressed = false, bool AnyPressed = false);
 
 /// <summary>
 /// What one engine frame reports for the mouse: this frame's edges, the held state, the position in game pixels (the
@@ -92,6 +98,9 @@ public sealed class StepInput
     private bool _keyAPressed;
     private bool _keyPPressed;
     private bool _keyQPressed; // frmSuitShoot.cs:6618 (q skips the title)
+    private bool _keyDownPressed; // frmSuitShoot.cs:6273 (menu selection)
+    private bool _keyEnterPressed; // frmSuitShoot.cs:6300 (menu choice)
+    private bool _keyAnyPressed; // frmSuitShoot.cs:6238 (any KeyDown leaves the instructions and the high scores)
     private bool _keyLeftHeld;
     private bool _keyRightHeld;
     private bool _keyUpHeld;
@@ -155,6 +164,9 @@ public sealed class StepInput
         _keyAPressed |= k.APressed;
         _keyPPressed |= k.PPressed;
         _keyQPressed |= k.QPressed;
+        _keyDownPressed |= k.DownPressed;
+        _keyEnterPressed |= k.EnterPressed;
+        _keyAnyPressed |= k.AnyPressed;
         _keyLeftHeld = k.LeftHeld;
         _keyRightHeld = k.RightHeld;
         _keyUpHeld = k.UpHeld;
@@ -175,7 +187,13 @@ public sealed class StepInput
             Space: _keySpacePressed || _keySpaceHeld,
             A: _keyAPressed || _keyAHeld,
             PausePressed: _keyPPressed,
-            QPressed: _keyQPressed);
+            QPressed: _keyQPressed,
+            UpPressed: _keyUpPressed,
+            DownPressed: _keyDownPressed,
+            EnterPressed: _keyEnterPressed,
+            // Any key edge of the step counts, whether the frame reported AnyPressed itself or only a named key.
+            AnyPressed: _keyAnyPressed || _keyLeftPressed || _keyRightPressed || _keyUpPressed || _keySpacePressed
+                || _keyAPressed || _keyPPressed || _keyQPressed || _keyDownPressed || _keyEnterPressed);
         var state = new StepInputState(
             _leftPressed, _leftReleased, _leftHeld, _rightPressed, _rightReleased, _rightHeld, _mouse, _overWindow, keys);
         _leftPressed = false;
@@ -189,6 +207,9 @@ public sealed class StepInput
         _keyAPressed = false;
         _keyPPressed = false;
         _keyQPressed = false;
+        _keyDownPressed = false;
+        _keyEnterPressed = false;
+        _keyAnyPressed = false;
 
         if (_autoclick.Contains(stepTick))
         {
