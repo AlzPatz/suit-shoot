@@ -26,6 +26,11 @@
     <None Include="..\..\assets\fonts\*_0.png" Link="assets\images\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The Q2 tests read NastySuit's internal timer counters. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="SuitShoot.Tests" />
+  </ItemGroup>
+
   <!-- The game references the flow library, never the other way round. -->
   <ItemGroup>
     <ProjectReference Include="..\SuitShoot.Flow\SuitShoot.Flow.csproj" />

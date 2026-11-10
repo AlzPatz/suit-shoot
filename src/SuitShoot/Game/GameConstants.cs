@@ -7,7 +7,7 @@ namespace SuitShoot.Game;
 /// </summary>
 /// <remarks>
 /// Left out: FORMWIDTHADJUSTMENT / FORMHEIGHTADJUSTMENT (frmSuitShoot.cs:53-54, WinForms only), every WinForms/GDI object
-/// (SoundPlayer, Bitmap, Font, Brush, Graphics, Stopwatch), the fonts (frmSuitShoot.cs:184-198, see GameFonts), the
+/// (SoundPlayer, Bitmap, Font, Brush, Graphics, the frame timer), the fonts (frmSuitShoot.cs:184-198, see GameFonts), the
 /// message brush colours (frmSuitShoot.cs:234-240) and the mutable runtime state. The title-screen Ape* values
 /// (frmSuitShoot.cs:732-739) belong to the title-screen ticket.
 /// </remarks>
