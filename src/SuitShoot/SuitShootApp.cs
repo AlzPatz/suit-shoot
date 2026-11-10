@@ -1,5 +1,7 @@
 using System.Numerics;
+using SuitShoot.Audio;
 using SuitShoot.Engine;
+using SuitShoot.Flow;
 using SuitShoot.Graphics;
 using SuitShoot.Tools;
 using Yak2D;
@@ -8,9 +10,10 @@ namespace SuitShoot;
 
 /// <summary>
 /// The yak2d application shell: a 300×510 logical screen (GAMEWIDTH 300, GAMEHEIGHT 450 + BOTTOMBARHEIGHT 60,
-/// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1) and the sprite layer
-/// (<see cref="SpriteBatch"/>). There are no game screens yet: the screen is black, or the debug smoke screen with
-/// SUITSHOOT_DEBUG=1.
+/// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1), the sprite layer
+/// (<see cref="SpriteBatch"/>) and the music (<see cref="MusicPlayer"/> over MiniAudioEx; with no audio device the
+/// game runs silent after one stderr line). There are no game screens yet: the screen is black, or the debug smoke
+/// screen (which loops happy.wav) with SUITSHOOT_DEBUG=1.
 /// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
 /// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
 /// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
@@ -49,6 +52,11 @@ public sealed class SuitShootApp : IApplication
     private Yak2DSpriteRenderer _renderer = null!;
     // Only with SUITSHOOT_DEBUG=1 (decision O1); otherwise the screen stays black.
     private SmokeScreen? _smoke;
+
+    // Audio: the device (or the silent fallback), the named sounds and the one-at-a-time music player.
+    private SoundStartup _audio = null!;
+    private SoundManager _sound = null!;
+    private MusicPlayer _music = null!;
 
     public const string WindowTitle = "Suit Shoot";
 
@@ -89,17 +97,25 @@ public sealed class SuitShootApp : IApplication
         var input = new StepInput(AutoclickSettings.FromEnvironment().Ticks, InputScriptSettings.FromEnvironment().Events);
         _textures = TextureTable.Load(Path.Combine(AppContext.BaseDirectory, ManifestPath));
         _sprites = new SpriteBatch(_textures);
-        _smoke = _debug.Enabled ? new SmokeScreen(_textures) : null;
+
+        // No audio device: the silent backend and exactly one "audio unavailable: ..." line on stderr.
+        _audio = SoundStartup.Create(MiniAudioBackend.InitializeContext, () => new MiniAudioBackend(), Console.Error);
+        _sound = new SoundManager(_audio.Backend);
+        SoundTable.LoadAll(_sound, AppContext.BaseDirectory, Console.Error);
+        _music = new MusicPlayer(_sound);
+
+        _smoke = _debug.Enabled ? new SmokeScreen(_textures, _music) : null;
 
         // No game screens yet: each step starts a fresh draw list and, with SUITSHOOT_DEBUG=1, records the smoke
-        // screen into it. While a listed tick awaits its read-back no step runs, so tick_N.png is the state after
-        // step N.
+        // screen into it; then fade ramps advance one step. While a listed tick awaits its read-back no step runs,
+        // so tick_N.png is the state after step N.
         _loop = new GameLoop(
             input,
             step: (_, _) =>
             {
                 _requests.Clear();
                 _smoke?.Step(_requests);
+                _sound.Update(FixedStepClock.StepSeconds);
             },
             _capture.OnTick,
             () => _capture.AwaitingRender);
@@ -292,6 +308,9 @@ public sealed class SuitShootApp : IApplication
 
     public bool Update(IServices services, float timeSinceLastUpdateSeconds)
     {
+        // MiniAudioEx needs AudioContext.Update() every frame; yak2d calls Update at the fixed 1/60 s period.
+        _audio.Update(MiniAudioBackend.UpdateContext);
+
         // Whole fixed 1/60 s steps (Q1); see GameLoop.
         _loop.Frame(timeSinceLastUpdateSeconds, SampleInput(services.Input, _layout));
 
@@ -372,5 +391,6 @@ public sealed class SuitShootApp : IApplication
 
     public void Shutdown()
     {
+        _audio.Shutdown(MiniAudioBackend.DeinitializeContext);
     }
 }

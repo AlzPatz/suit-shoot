@@ -158,6 +158,30 @@ public class ProjectFilesTests
 
         Assert.DoesNotContain("<ProjectReference", text);
         Assert.False(Regex.IsMatch(text, "SuitShoot\\.csproj"), "SuitShoot.Flow.csproj names SuitShoot.csproj");
+
+        // Its only package is the audio library, at the app's pin.
+        Assert.Contains("<PackageReference Include=\"JAJ.Packages.MiniAudioEx\" Version=\"3.3.0\" />", text);
+        Assert.Equal(1, Regex.Matches(text, "<PackageReference\\b").Count);
+        Assert.Contains("<AllowUnsafeBlocks>true</AllowUnsafeBlocks>", text);
+    }
+
+    [Fact]
+    public void FlowSources_NeverNameTheGame()
+    {
+        // Any SuitShoot.* namespace other than SuitShoot.Flow (e.g. SuitShoot.Game, SuitShoot.Engine, SuitShoot.Audio),
+        // or a plain `using SuitShoot;`.
+        var gameNamespace = new Regex("\\bSuitShoot\\.(?!Flow\\b)\\w");
+        var usingGame = new Regex("^\\s*using\\s+SuitShoot\\s*;", RegexOptions.Multiline);
+        var flow = Path.Combine(RepoRoot.Find(), "src", "SuitShoot.Flow");
+
+        var sources = SourceFiles(flow, "*.cs").ToList();
+        Assert.NotEmpty(sources);
+        foreach (var file in sources)
+        {
+            var text = File.ReadAllText(file);
+            Assert.False(gameNamespace.IsMatch(text), $"{file} names a game namespace: {gameNamespace.Match(text).Value}");
+            Assert.False(usingGame.IsMatch(text), $"{file} has `using SuitShoot;`");
+        }
     }
 
     [Fact]

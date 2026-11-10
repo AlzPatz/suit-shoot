@@ -1,11 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Audio and screen flow (empty for now). It must never reference the game project, so it can move later. -->
+  <!-- Audio (MiniAudioEx) and screen flow. It must never reference the game project, so it can move later. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>SuitShoot.Flow</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="JAJ.Packages.MiniAudioEx" Version="3.3.0" />
+  </ItemGroup>
 
 </Project>
