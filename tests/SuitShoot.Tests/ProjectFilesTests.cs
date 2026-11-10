@@ -220,4 +220,42 @@ public class ProjectFilesTests
         var missing = switches.Where(s => !readme.Contains(s, StringComparison.Ordinal)).ToList();
         Assert.Empty(missing);
     }
+
+    [Fact]
+    public void AppProject_SetsVersion100()
+    {
+        Assert.Contains("<Version>1.0.0</Version>", ReadProject("src", "SuitShoot", "SuitShoot.csproj"));
+    }
+
+    [Fact]
+    public void Gitignore_HoldsDist()
+    {
+        var lines = File.ReadAllLines(Path.Combine(RepoRoot.Find(), ".gitignore")).Select(l => l.Trim());
+        Assert.Contains("dist/", lines);
+    }
+
+    [Fact]
+    public void Readme_HasReleaseSections()
+    {
+        var readme = File.ReadAllText(Path.Combine(RepoRoot.Find(), "README.md"));
+        var lines = readme.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).ToList();
+
+        foreach (var heading in new[]
+                 {
+                     "## Controls", "## Environment variables", "## Debug keys", "## High scores", "## Install",
+                     "## Credits and licences",
+                 })
+        {
+            Assert.True(lines.Contains(heading), $"README.md lacks the heading '{heading}'");
+        }
+
+        foreach (var required in new[]
+                 {
+                     "bash packaging/publish.sh", "install-desktop.sh", "--uninstall", "dotnet-runtime-10.0", "HScore.ppp",
+                     "assets/fonts/licences/",
+                 })
+        {
+            Assert.True(readme.Contains(required, StringComparison.Ordinal), $"README.md lacks '{required}'");
+        }
+    }
 }

@@ -65,6 +65,20 @@ public class AssetPathTests
         Assert.True(File.Exists(path), $"missing {path}");
     }
 
+    /// <summary>The menu icon's source: the release copies assets/images/ShipLarge.png as suit-shoot.png (P4).</summary>
+    [Fact]
+    public void IconSource_ShipLarge_Exists()
+    {
+        var inRepo = Path.Combine(RepoRoot.Find(), "assets", "images", "ShipLarge.png");
+        var inOutput = Path.Combine(AppContext.BaseDirectory, "assets", "images", "ShipLarge.png");
+
+        foreach (var path in new[] { inRepo, inOutput })
+        {
+            Assert.True(File.Exists(path), $"missing {path}");
+            Assert.Equal((240, 266), PngHeader.ReadSize(path));
+        }
+    }
+
     [Theory]
     [InlineData("happy.wav")]
     [InlineData("git.wav")]

@@ -2,16 +2,37 @@
 
 A port of the 2009 WinForms game Suit Shoot to C# on [Yak2D](https://www.nuget.org/packages/Yak2D) (with MiniAudioEx
 for audio). The game starts on the title and runs the whole 2009 loop: title → menu → game → game over → name entry →
-high-score table → retry or back to the title. Q skips the title; in the menu Up/Down and Enter choose Start, High
-Scores or Exit. In play the ship is steered with the arrow keys (Up thrusts), Space fires and A fires the super gun, or
-with the mouse (the ship follows the mouse X, left button fires, right button thrusts). P pauses. Esc destroys every
-suit on screen, as in 2009. After game over a score that makes the table asks for a name (up to 9 characters,
-Backspace deletes, Enter confirms); at the table Enter retries and Esc or Q returns to the title. The high-score table
-is `HScore.ppp`, written beside the executable.
+high-score table → retry or back to the title.
+
+## Controls
+
+Keyboard and mouse, as in 2009:
+
+| Where | Input | Effect | 2009 line |
+|---|---|---|---|
+| Title | `Q` | Skips the title sequence and goes to the menu | `frmSuitShoot.cs:6618` |
+| Menu | Up / Down | Choose Start, High Scores or Exit (wraps round) | `frmSuitShoot.cs:6246-6297` |
+| Menu | Enter | Confirm the choice | `frmSuitShoot.cs:6300` |
+| Menu | any key | Leaves the high-score view and the instruction screen | `frmSuitShoot.cs:6238-6241` |
+| Play | Left / Right | Steer the ship | `frmSuitShoot.cs:6244-6245` |
+| Play | Up | Thrust | `frmSuitShoot.cs:6246-6248` |
+| Play | Space | Fire | `frmSuitShoot.cs:6354` |
+| Play | `A` | Fire the super gun | `frmSuitShoot.cs:6355` |
+| Play | mouse move | The ship follows the mouse X | `frmSuitShoot.cs:6761-6780` |
+| Play | left button | Fire | `frmSuitShoot.cs:6782-6796` |
+| Play | right button | Thrust | `frmSuitShoot.cs:6782-6796` |
+| Play | `P` | Pause / resume | `frmSuitShoot.cs:6610` |
+| Play | Esc | Destroys every suit on screen (a 2009 test key, kept) | `frmSuitShoot.cs:6358` |
+| Name entry | letters, digits, `-` `.` `,` | Type the high-score name (up to 9 characters, see "Porting notes") | `frmSuitShoot.cs:6637-6654` |
+| Name entry | Backspace / Enter | Delete one character / confirm a non-empty name | `frmSuitShoot.cs:6381`, `:6390` |
+| High-score table after a game | Enter | Retry | `frmSuitShoot.cs:6227` |
+| High-score table after a game | Esc or `Q` | Back to the title | `frmSuitShoot.cs:6219` |
+| Anywhere | F11 or Alt+Enter / Esc | Toggle borderless fullscreen / leave it (port only, see "Window") | |
 
 ## Build and check
 
-From the repo root (works offline once the pinned packages are in the local NuGet cache):
+Building needs the .NET 10 SDK (package `dotnet-sdk-10.0`). From the repo root (works offline once the pinned
+packages are in the local NuGet cache):
 
 ```
 dotnet test SuitShoot.slnx -p:NuGetAudit=false
@@ -28,6 +49,42 @@ dotnet run --project src/SuitShoot
 The app can be started from any directory: it switches to its own output folder first, because Yak2D resolves its
 asset folders against the current directory. Without a working audio device the game runs silent and prints one
 `audio unavailable: …` line to stderr.
+
+## Install
+
+A framework-dependent Linux release (no runtime bundled). Build it from the repo root:
+
+```
+bash packaging/publish.sh [outdir]
+```
+
+- The default `outdir` is `dist/suit-shoot` in the repo (ignored by git). The script works from any current directory
+  and prints `published <outdir>` last.
+- It empties `outdir` first, but only when the folder is empty or holds the `.suitshoot-release` marker an earlier run
+  wrote. It refuses (exit 2, nothing deleted) `/`, your home folder and any other non-empty folder.
+- It runs `dotnet publish` on `src/SuitShoot/SuitShoot.csproj` in Release with no RID, keeps only the `linux-*`
+  native libraries, and makes the launcher and install script executable.
+
+Then add the per-user menu entry (no root needed):
+
+```
+bash dist/suit-shoot/install-desktop.sh
+```
+
+It writes `suit-shoot.desktop` into `${XDG_DATA_HOME:-$HOME/.local/share}/applications`, pointing at the release folder it
+sits in; run it again after moving the folder. `bash dist/suit-shoot/install-desktop.sh --uninstall` removes the entry.
+
+Running needs the .NET 10 runtime (package `dotnet-runtime-10.0`; on Fedora `sudo dnf install dotnet-runtime-10.0`).
+The launcher `suit-shoot` in the release folder can also be run directly or symlinked onto your `PATH`; it resolves the
+link and starts `SuitShoot.dll`. The menu icon is `suit-shoot.png`, a copy of `assets/images/ShipLarge.png`.
+
+## High scores
+
+The table is `HScore.ppp` beside `SuitShoot.dll`, as 2009 kept it beside the exe (`frmSuitShoot.cs:40`): in a release
+it is in the release folder, in a dev build in the output folder (`src/SuitShoot/bin/<config>/net10.0`). It is created
+as a blank table on first use, rewritten blank when its validation codes don't match (a tampered file), and written
+after every score that makes the table, so the folder must be writable. The format is the 2009 one: CRLF text, the
+count on the first line, then one `NAME SCORE CODE` line per entry.
 
 ## Assets
 
@@ -111,3 +168,10 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
   validation code then divided by zero), and Backspace at a full 9-character name removed two characters.
 - Esc in play destroys every suit, as in 2009, and in borderless fullscreen the same press also leaves fullscreen.
 - 2009 quirk, kept: a score that would only take 10th place does not make the table (the position must be below 10).
+
+## Credits and licences
+
+- The game, its art and its music are the author's own 2009 work.
+- Xirod is CC0 (`assets/fonts/licences/Xirod-CC0.txt`).
+- Liberation Sans stands in for the 2009 Arial, under the SIL Open Font License 1.1
+  (`assets/fonts/licences/LiberationSans-LICENSE.txt`).

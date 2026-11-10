@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>SuitShoot</RootNamespace>
+    <Version>1.0.0</Version>
     <Product>Suit Shoot</Product>
     <AssemblyTitle>Suit Shoot</AssemblyTitle>
   </PropertyGroup>
@@ -24,6 +25,20 @@
          textures "fonts/<font>_0" (GameFonts.PageYakName). Same source files linked twice; nothing is duplicated in
          the repo. -->
     <None Include="..\..\assets\fonts\*_0.png" Link="assets\images\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Linux release extras (P4): launcher, menu-entry template, its install script and the 2009 large ship as the menu
+       icon (assets/images/ShipLarge.png, linked a second time). Flat in the output and publish folders (not under
+       assets\); packaging/publish.sh sets the exec bits. -->
+  <ItemGroup>
+    <None Include="..\..\packaging\suit-shoot" Link="suit-shoot"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\packaging\suit-shoot.desktop.in" Link="suit-shoot.desktop.in"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\packaging\install-desktop.sh" Link="install-desktop.sh"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\assets\images\ShipLarge.png" Link="suit-shoot.png"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The Q2 tests read NastySuit's internal timer counters. -->

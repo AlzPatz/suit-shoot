@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Suit Shoot
+Comment=A small arcade shooter, preserved from the 2009 original
+Exec="@APPDIR_EXEC@/suit-shoot"
+Icon=@APPDIR@/suit-shoot.png
+Terminal=false
+Categories=Game;
