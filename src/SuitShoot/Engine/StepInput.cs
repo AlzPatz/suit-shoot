@@ -7,7 +7,8 @@ namespace SuitShoot.Engine;
 /// One engine frame's game keys: this frame's pressed edges and the held flags of Left/Right (frmSuitShoot.cs:6244-6245),
 /// Up (thrust, :6246-6248), Space (fire, :6354) and A (super gun, :6355), the pressed edge of P (pause, :6610) and the
 /// pressed edge of Q (skip the title, :6618), and the menu's pressed edges of Down (:6273), Enter (:6300) and any key at
-/// all (the KeyDown of any key, :6238).
+/// all (the KeyDown of any key, :6238); the game-over pressed edges of Escape (:6219, :6358) and Backspace (:6381), and
+/// the characters typed this frame (the KeyPress of name entry, :6604, :6637-6653), null when none.
 /// </summary>
 public readonly record struct KeyboardFrame(
     bool LeftPressed,
@@ -24,18 +25,24 @@ public readonly record struct KeyboardFrame(
     bool QPressed = false,
     bool DownPressed = false,
     bool EnterPressed = false,
-    bool AnyPressed = false);
+    bool AnyPressed = false,
+    bool EscapePressed = false,
+    bool BackspacePressed = false,
+    string? Typed = null);
 
 /// <summary>
 /// The game keys one step sees: each of Left/Right/Up/Space/A is "held now, or pressed since the last step" (a tap
 /// shorter than a step is not lost); <see cref="PausePressed"/> is the latched edge of P (frmSuitShoot.cs:6610) and
 /// <see cref="QPressed"/> the latched edge of Q (the title skip, frmSuitShoot.cs:6618); the menu's KeyDown edges
 /// <see cref="UpPressed"/> (:6246), <see cref="DownPressed"/> (:6273), <see cref="EnterPressed"/> (:6300) and
-/// <see cref="AnyPressed"/> (any key went down, :6238); each edge lives for exactly one step.
+/// <see cref="AnyPressed"/> (any key went down, :6238); the game-over edges <see cref="EscapePressed"/> (:6219, :6358)
+/// and <see cref="BackspacePressed"/> (:6381); each edge lives for exactly one step. <see cref="Typed"/> is every
+/// character typed since the last step, in order (name entry, :6637-6653), null when none.
 /// </summary>
 public readonly record struct KeyboardState(
     bool Left, bool Right, bool Up, bool Space, bool A, bool PausePressed, bool QPressed = false,
-    bool UpPressed = false, bool DownPressed = false, bool EnterPressed = false, bool AnyPressed = false);
+    bool UpPressed = false, bool DownPressed = false, bool EnterPressed = false, bool AnyPressed = false,
+    bool EscapePressed = false, bool BackspacePressed = false, string? Typed = null);
 
 /// <summary>
 /// What one engine frame reports for the mouse: this frame's edges, the held state, the position in game pixels (the
@@ -101,6 +108,9 @@ public sealed class StepInput
     private bool _keyDownPressed; // frmSuitShoot.cs:6273 (menu selection)
     private bool _keyEnterPressed; // frmSuitShoot.cs:6300 (menu choice)
     private bool _keyAnyPressed; // frmSuitShoot.cs:6238 (any KeyDown leaves the instructions and the high scores)
+    private bool _keyEscapePressed; // frmSuitShoot.cs:6219, :6358 (quit at the table; kill every suit)
+    private bool _keyBackspacePressed; // frmSuitShoot.cs:6381 (name entry)
+    private readonly System.Text.StringBuilder _typed = new(); // frmSuitShoot.cs:6604, :6644 (name entry KeyPress)
     private bool _keyLeftHeld;
     private bool _keyRightHeld;
     private bool _keyUpHeld;
@@ -167,6 +177,9 @@ public sealed class StepInput
         _keyDownPressed |= k.DownPressed;
         _keyEnterPressed |= k.EnterPressed;
         _keyAnyPressed |= k.AnyPressed;
+        _keyEscapePressed |= k.EscapePressed;
+        _keyBackspacePressed |= k.BackspacePressed;
+        if (k.Typed is not null) _typed.Append(k.Typed);
         _keyLeftHeld = k.LeftHeld;
         _keyRightHeld = k.RightHeld;
         _keyUpHeld = k.UpHeld;
@@ -191,9 +204,14 @@ public sealed class StepInput
             UpPressed: _keyUpPressed,
             DownPressed: _keyDownPressed,
             EnterPressed: _keyEnterPressed,
-            // Any key edge of the step counts, whether the frame reported AnyPressed itself or only a named key.
+            // Any key edge of the step counts, whether the frame reported AnyPressed itself or only a named key; a typed
+            // character is a KeyDown too (:6238).
             AnyPressed: _keyAnyPressed || _keyLeftPressed || _keyRightPressed || _keyUpPressed || _keySpacePressed
-                || _keyAPressed || _keyPPressed || _keyQPressed || _keyDownPressed || _keyEnterPressed);
+                || _keyAPressed || _keyPPressed || _keyQPressed || _keyDownPressed || _keyEnterPressed
+                || _keyEscapePressed || _keyBackspacePressed || _typed.Length > 0,
+            EscapePressed: _keyEscapePressed,
+            BackspacePressed: _keyBackspacePressed,
+            Typed: _typed.Length > 0 ? _typed.ToString() : null);
         var state = new StepInputState(
             _leftPressed, _leftReleased, _leftHeld, _rightPressed, _rightReleased, _rightHeld, _mouse, _overWindow, keys);
         _leftPressed = false;
@@ -210,6 +228,9 @@ public sealed class StepInput
         _keyDownPressed = false;
         _keyEnterPressed = false;
         _keyAnyPressed = false;
+        _keyEscapePressed = false;
+        _keyBackspacePressed = false;
+        _typed.Clear();
 
         if (_autoclick.Contains(stepTick))
         {

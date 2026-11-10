@@ -19,9 +19,12 @@ namespace SuitShoot.Screens;
 /// <remarks>
 /// <para>Time mapping (Q1): <c>frameTIME</c> → <see cref="StepTime.Seconds"/>; <c>timeamount</c> and
 /// <c>frameTimer.ElapsedMilliseconds − frameFPSlasttime</c> → <see cref="StepTime.Ms"/>.</para>
-/// <para>Not here: the game-over sequence of GameLoop (frmSuitShoot.cs:1781-1910) and the name entry / grating / high
-/// score draws (:5972-6049) are P3c/P3d; the debug keys (:6658-6757) are P3c. After death the game idles with the
-/// GAMEOVER top-bar text (:5921-5937).</para>
+/// <para>Game over (frmSuitShoot.cs:1781-1910, draw :5972-6049, DrawHighScoreTable :6075-6195): the pause after death,
+/// the table check (the table is read from <c>HighScoreFileName</c> as the menu reads it, :2264-2287), the Grating
+/// opening, name entry (KeyPress :6637-6653, KeyUp :6379-6402), the insert and write (:1873-1876), the table with the
+/// new row, then Enter to retry or Esc/Q to quit (:6215-6234), the fade, and a new game or the title (:1681-1713)
+/// through the <c>changeTo</c> seam.</para>
+/// <para>Not here: the debug keys (:6658-6757) are P3d's.</para>
 /// </remarks>
 public sealed class GameScreen : IScreen<GameStep>
 {
@@ -31,6 +34,20 @@ public sealed class GameScreen : IScreen<GameStep>
     private static readonly Argb DarkRed = Argb.FromArgb(139, 0, 0); // Brushes.DarkRed
     private static readonly Argb Red = Argb.FromArgb(255, 0, 0); // Brushes.Red
     private static readonly Argb Black = Argb.FromArgb(0, 0, 0); // Brushes.Black
+    private static readonly Argb Cyan = Argb.FromArgb(0, 255, 255); // Brushes.Cyan (:5992, :6089)
+    private static readonly Argb Yellow = Argb.FromArgb(255, 255, 0); // Brushes.Yellow (:5995)
+    private static readonly Argb Orange = Argb.FromArgb(255, 165, 0); // Brushes.Orange (:6037)
+    private static readonly Argb DarkGray = Argb.FromArgb(169, 169, 169); // Pens.DarkGray (:6007)
+    private static readonly Argb DarkCyan = Argb.FromArgb(0, 139, 139); // Brushes.DarkCyan (:6145)
+
+    // bmpGrating (frmSuitShoot.cs:1037), images/Grating.png 180×100 (assets/manifest.json; white keyed, :1127).
+    private const string Grating = "Grating";
+    private const int GratingWidth = 180;
+    private const int GratingHeight = 100;
+    // bmpHighScoreFrame (frmSuitShoot.cs:1036), images/HighScoreFrame.png 239×321 (assets/manifest.json).
+    private const string HighScoreFrame = "HighScoreFrame";
+    private const int HighScoreFrameWidth = 239;
+    private const int HighScoreFrameHeight = 321;
 
     // bmpStars = StarsMine3 (frmSuitShoot.cs:1020-1021); bmpStars.Height is the png's 1200 (assets/manifest.json).
     private const string Stars = "StarsMine3";
@@ -51,6 +68,72 @@ public sealed class GameScreen : IScreen<GameStep>
     private readonly IReadOnlyDictionary<string, BitmapFont> fonts;
     private readonly MusicPlayer? music;
     private readonly DebugSettings debug;
+    private readonly Func<IScreen<GameStep>> toTitle;
+    private readonly Func<IScreen<GameStep>> toGame;
+    private readonly Action<IScreen<GameStep>> changeTo;
+
+    // Set once this screen has asked for the next one (retry or the title); 2009 left the game state at once, here the
+    // asking step still runs, and later steps (without a manager) must not ask again.
+    private bool _leaving;
+
+    // High score table (frmSuitShoot.cs:40-46)
+    private readonly string HighScoreFileName; // frmSuitShoot.cs:40
+    private readonly HighScoreTable Highscoretable = new HighScoreTable(); // frmSuitShoot.cs:42
+    private readonly string[] HighScoreNames = new string[HighScoreTable.NumberOfHighScoresInTable]; // frmSuitShoot.cs:44
+    private readonly int[] HighScoreScores = new int[HighScoreTable.NumberOfHighScoresInTable]; // frmSuitShoot.cs:45
+    private readonly int[] ValidationCodes = new int[HighScoreTable.NumberOfHighScoresInTable]; // frmSuitShoot.cs:46
+
+    private bool GAME_End = false; //end of after game, to title screen // frmSuitShoot.cs:517
+
+    // High score table draw (frmSuitShoot.cs:807-822)
+    private int HighScoreTableX = -500; // frmSuitShoot.cs:807
+    private int HighScoreTableY = (GAMEHEIGHT / 2) + 30; // frmSuitShoot.cs:808
+    private const int HighScoreTableSpeed = 3; // frmSuitShoot.cs:809
+    private bool boolTableInComplete = false; // frmSuitShoot.cs:811
+    private const int hsRankx = 7; // frmSuitShoot.cs:813
+    private const int hsNamex = 28; // frmSuitShoot.cs:814
+    private const int hsScorex = 142; // frmSuitShoot.cs:815
+    private const int hsLineSpacing = 27; // frmSuitShoot.cs:816
+    private const int hsYAdjust = -30; // frmSuitShoot.cs:817
+    private Argb myTopScoreBrush; // frmSuitShoot.cs:819
+    private double TopScoreColourCount = 0; // frmSuitShoot.cs:820
+    private const double TopScoreColourRate = 1.3; // frmSuitShoot.cs:821
+    private int TopScoreColourDirection = +1; // frmSuitShoot.cs:822
+
+    //End Game Screen Variables
+    private bool boolHaveHighScore = false; // frmSuitShoot.cs:828
+    private int highscorePosition = 0; // frmSuitShoot.cs:829
+    private bool boolAtEnd = false; // frmSuitShoot.cs:832
+    private bool boolJustReachedPoint = false; // frmSuitShoot.cs:834
+    private bool boolNameComplete = false; // frmSuitShoot.cs:835
+    private string highscoreNAME = ""; // frmSuitShoot.cs:837
+    private const int maxNumberCharactersInName = 9; // frmSuitShoot.cs:838
+    private bool boolLastPressWorked = false; // frmSuitShoot.cs:841
+    private bool boolFinishedGratingOpenAnitmation = false; // frmSuitShoot.cs:848
+    private double countGratingOpen = 0.0; // frmSuitShoot.cs:849
+    private const double gratingOpenSpeed = 0.005; // frmSuitShoot.cs:850
+    private const int gratingX = GAMEWIDTH / 2; // frmSuitShoot.cs:852
+    private const int gratingY = GAMEHEIGHT / 2; // frmSuitShoot.cs:853
+
+    //End game stuff
+    private int countTimeUntilExit = 0; // frmSuitShoot.cs:856
+    private const int totalTImeUntilExit = 30000; // frmSuitShoot.cs:857
+    private int secondsLeftUntilExit = 0; // frmSuitShoot.cs:858
+    private bool boolretry = false; // frmSuitShoot.cs:859
+
+    //Retry Text
+    private double textRetryFlashCount = 0; // frmSuitShoot.cs:862
+    private const double textRetryFlashSpeed = 0.004; // frmSuitShoot.cs:863
+    private bool textRetryDisplay = false; // frmSuitShoot.cs:864
+
+    //Controlling Fade
+    private bool boolJustHitGameFinalEnd = false; // frmSuitShoot.cs:867
+    private bool boolEntryMade = false; //Ensures cant reelect retry or quit when chosen and fading // frmSuitShoot.cs:868
+
+    //Pause after death
+    private bool boolPausingAfterDeath = false; // frmSuitShoot.cs:871
+    private int countWaitAfterDeath = 0; // frmSuitShoot.cs:872
+    internal const int timeToWaitAfterDeath = 3000; // frmSuitShoot.cs:873
 
     // This step's buttons and mouse, kept for the draw's THRUST (frmSuitShoot.cs:5457).
     private InputState _input;
@@ -125,18 +208,32 @@ public sealed class GameScreen : IScreen<GameStep>
     /// <param name="fonts">The baked fonts (<see cref="GameFonts.Load"/>), for measuring text.</param>
     /// <param name="music">The music player; null runs without music.</param>
     /// <param name="debug">SUITSHOOT_DEBUG: on, the 2009 FPS counter is drawn (frmSuitShoot.cs:5879).</param>
+    /// <param name="toTitle">Gives the title screen to go back to on quit (frmSuitShoot.cs:1706-1710).</param>
+    /// <param name="toGame">Gives the new game screen for a retry (frmSuitShoot.cs:1700-1705).</param>
+    /// <param name="changeTo">The seam to <see cref="ScreenManager{TStep}.ChangeTo"/>.</param>
+    /// <param name="highScoreFileName">The table file; null is <see cref="HighScoreTable.DefaultFileName"/>
+    /// (frmSuitShoot.cs:40).</param>
     public GameScreen(
         GameModel game,
         EffectsModel effects,
         IReadOnlyDictionary<string, BitmapFont> fonts,
         MusicPlayer? music,
-        DebugSettings debug)
+        DebugSettings debug,
+        Func<IScreen<GameStep>> toTitle,
+        Func<IScreen<GameStep>> toGame,
+        Action<IScreen<GameStep>> changeTo,
+        string? highScoreFileName = null)
     {
         this.game = game;
         this.effects = effects;
         this.fonts = fonts;
         this.music = music;
         this.debug = debug;
+        this.toTitle = toTitle;
+        this.toGame = toGame;
+        this.changeTo = changeTo;
+        HighScoreFileName = highScoreFileName ?? HighScoreTable.DefaultFileName; // frmSuitShoot.cs:40
+        for (int i = 0; i < HighScoreNames.Length; i++) HighScoreNames[i] = ""; // filled when the game ends (:1807)
     }
 
     public string Name => "Game";
@@ -144,6 +241,38 @@ public sealed class GameScreen : IScreen<GameStep>
     public GameModel Game => game;
 
     public EffectsModel Effects => effects;
+
+    internal string HighscoreNAME => highscoreNAME;
+
+    internal bool BoolLastPressWorked => boolLastPressWorked;
+
+    internal bool BoolNameComplete => boolNameComplete;
+
+    internal bool BoolHaveHighScore => boolHaveHighScore;
+
+    internal bool BoolAtEnd => boolAtEnd;
+
+    internal int HighscorePosition => highscorePosition;
+
+    internal bool BoolFinishedGratingOpenAnitmation => boolFinishedGratingOpenAnitmation;
+
+    internal bool Boolretry => boolretry;
+
+    internal bool BoolPausingAfterDeath => boolPausingAfterDeath;
+
+    internal bool BoolFadingToBlack => boolFadingToBlack;
+
+    internal bool BoolFadeComplete => boolFadeComplete;
+
+    internal int FadeDirection => fadeDirection;
+
+    internal string HighScoreFile => HighScoreFileName;
+
+    internal bool BoolTableInComplete => boolTableInComplete;
+
+    internal IReadOnlyList<string> HighScoreNamesList => HighScoreNames;
+
+    internal IReadOnlyList<int> HighScoreScoresList => HighScoreScores;
 
     /// <summary>shielddistance (frmSuitShoot.cs:5563): the 2009 ring offset, kept for the citation (see the shield draw).</summary>
     internal double ShieldDistance => shielddistance;
@@ -183,6 +312,37 @@ public sealed class GameScreen : IScreen<GameStep>
         _input = ToInputState(step.Input, _lastMouse);
         _lastMouse = step.Input.MousePosition;
 
+        // The KeyDown / KeyPress / KeyUp handlers ran in the previous pass's DoEvents (:2076), so before this pass.
+        GameOverKeys(step.Input.Keys);
+
+        //Check for end of Game (will reset title variables here aswell!!)
+        if (GAME_End) // frmSuitShoot.cs:1681
+        {
+            if (boolJustHitGameFinalEnd) // frmSuitShoot.cs:1683
+            {
+                //Set up fade
+                fadeAlphaCount = 0; // frmSuitShoot.cs:1686
+                doublefadeAlphaCount = 0.0; // frmSuitShoot.cs:1687
+                fadeDirection = OUT; // frmSuitShoot.cs:1688
+                boolFadeComplete = false; // frmSuitShoot.cs:1689
+                boolFadingToBlack = true; // frmSuitShoot.cs:1690
+
+                boolJustHitGameFinalEnd = false; // frmSuitShoot.cs:1692
+
+            }
+            //Fade out then do this ****
+
+            if (boolFadeComplete && !_leaving) // frmSuitShoot.cs:1697
+            {
+                _leaving = true;
+                // Retry: ResetGameVariables and GAME_JustStarted (:1702-1703) are the new screen's fresh GameModel and
+                // its first Update; the title: ResetTitleScreenVariables (:1708) is TitleScreen.Enter. Deferred: this
+                // step still draws the game.
+                changeTo(boolretry ? toGame() : toTitle()); // frmSuitShoot.cs:1700-1710
+                GAME_End = false; // frmSuitShoot.cs:1711
+            }
+        }
+
         if (GAME_JustStarted) // frmSuitShoot.cs:1733
         {
             //Start Song
@@ -211,10 +371,141 @@ public sealed class GameScreen : IScreen<GameStep>
                 game.Spawn.GAME_CurrentStageProperties.stageMessage); // frmSuitShoot.cs:1766-1776
         }
 
-        // The game-over branch (frmSuitShoot.cs:1781-1910) is P3c's.
+        //What to do if on the game over screen
+        if (game.GAME_Over) // frmSuitShoot.cs:1781
+        {
+            if (game.boolJustGameOver) // frmSuitShoot.cs:1783
+            {
+                //This is used jsut to give a pause between the player dying and the end of the game
+                countWaitAfterDeath = 0; //reset timer // frmSuitShoot.cs:1786
+                //Have just reached game over point
+                game.boolJustGameOver = false; // frmSuitShoot.cs:1788
+                boolPausingAfterDeath = true; // frmSuitShoot.cs:1789
+            }
+
+            if (boolPausingAfterDeath) // frmSuitShoot.cs:1792
+            {
+                countWaitAfterDeath += timeamount; // frmSuitShoot.cs:1794
+                if (countWaitAfterDeath > timeToWaitAfterDeath) // frmSuitShoot.cs:1795
+                {
+                    //Reset Variables
+                    boolJustReachedPoint = false; // frmSuitShoot.cs:1798
+                    boolNameComplete = false; // frmSuitShoot.cs:1799
+
+                    // PlayerALIVE = false; //Destroy the ship! (:1801): PlayerModel already did it (:2140, :3073).
+
+                    boolPausingAfterDeath = false; // frmSuitShoot.cs:1803
+
+                    // 2009 read the table into the form's arrays in the menu (:2264-2287) and the game used them here;
+                    // this screen holds its own arrays, so it reads the table here with the menu's block.
+                    LoadHighScoreTable(); // frmSuitShoot.cs:2264-2287
+
+                    //Check position and table etc
+                    highscorePosition = Highscoretable.CalculatePositionInTable(game.PlayerScore, HighScoreScores, HighScoreTable.NumberOfHighScoresInTable); // frmSuitShoot.cs:1807
+                    if (highscorePosition < HighScoreTable.NumberOfHighScoresInTable) // frmSuitShoot.cs:1808
+                    {
+                        boolHaveHighScore = true; // frmSuitShoot.cs:1810
+                    }
+                    else
+                    {
+                        boolHaveHighScore = false; // frmSuitShoot.cs:1814
+                    }
+
+                    if (!boolHaveHighScore) // frmSuitShoot.cs:1817
+                    {
+                        boolAtEnd = true; // frmSuitShoot.cs:1819
+                        countGratingOpen = 0.0; // frmSuitShoot.cs:1820
+                        boolFinishedGratingOpenAnitmation = false; // frmSuitShoot.cs:1821
+                    }
+
+                    boolJustReachedPoint = true; //Will set the next stage in motion // frmSuitShoot.cs:1824
+                }
+            }
+
+            if ((boolHaveHighScore) && (!boolAtEnd)) // frmSuitShoot.cs:1828
+            {
+                //Enter in name (Done from key press form events)
+                if (boolNameComplete) // frmSuitShoot.cs:1831
+                {
+                    boolFinishedGratingOpenAnitmation = false; // frmSuitShoot.cs:1833
+
+                    //Let's close the grating
+                    countGratingOpen -= gratingOpenSpeed * timeamount; // frmSuitShoot.cs:1836
+                    if (countGratingOpen < 0.0) // frmSuitShoot.cs:1837
+                    {
+                        countGratingOpen = 0.0; // frmSuitShoot.cs:1839
+                        boolAtEnd = true; // frmSuitShoot.cs:1840
+                        boolJustReachedPoint = true; // frmSuitShoot.cs:1841
+
+                    }
+
+                }
+
+                //Open Grating
+                if ((!boolFinishedGratingOpenAnitmation) && (!boolNameComplete)) // frmSuitShoot.cs:1848
+                {
+                    countGratingOpen += gratingOpenSpeed * timeamount; // frmSuitShoot.cs:1850
+                    if (countGratingOpen > 1.0) // frmSuitShoot.cs:1851
+                    {
+                        boolFinishedGratingOpenAnitmation = true; // frmSuitShoot.cs:1853
+                        countGratingOpen = 1.0; // frmSuitShoot.cs:1854
+                    }
+                }
+            }
+
+            if (boolAtEnd) // frmSuitShoot.cs:1859
+            {
+                if (boolJustReachedPoint) // frmSuitShoot.cs:1861
+                {
+                    boolJustReachedPoint = false; // frmSuitShoot.cs:1863
+
+                    //End of Game count down reset
+                    countTimeUntilExit = 0; // frmSuitShoot.cs:1866
+
+
+                    if (boolHaveHighScore) // frmSuitShoot.cs:1869
+                    {
+                        //Write High Score to file
+
+                        Highscoretable.AddScoreAndReSortArray(HighScoreTable.NumberOfHighScoresInTable, HighScoreScores
+                                                    , HighScoreNames, ValidationCodes, game.PlayerScore, highscoreNAME, highscorePosition); // frmSuitShoot.cs:1873-1874
+                        //Write the table
+                        Highscoretable.WriteToTable(HighScoreFileName, HighScoreTable.NumberOfHighScoresInTable, HighScoreNames, HighScoreScores); // frmSuitShoot.cs:1876
+                    }
+
+                    //Reset HighScoreTabelPosition
+                    HighScoreTableX = -500; // frmSuitShoot.cs:1882
+                    HighScoreTableY = (GAMEHEIGHT / 2) + 30; // frmSuitShoot.cs:1883
+                }
+
+                //Update countdown time
+                countTimeUntilExit += timeamount; // frmSuitShoot.cs:1887
+                secondsLeftUntilExit = (totalTImeUntilExit - countTimeUntilExit) / 1000; // frmSuitShoot.cs:1888
+
+                HighScoreTableX += HighScoreTableSpeed * timeamount; // frmSuitShoot.cs:1890
+                if (HighScoreTableX > GAMEWIDTH / 2) // frmSuitShoot.cs:1891
+                {
+                    HighScoreTableX = GAMEWIDTH / 2; // frmSuitShoot.cs:1893
+                    boolTableInComplete = true; // frmSuitShoot.cs:1894
+                }
+
+                //If time runs out we simply restart the whole program
+                //Do final countdown
+                if ((secondsLeftUntilExit < 0) && (!boolFadingToBlack)) // frmSuitShoot.cs:1899
+                {
+                    boolJustHitGameFinalEnd = true; // frmSuitShoot.cs:1901
+                    GAME_End = true; // frmSuitShoot.cs:1902
+                    boolretry = false; // frmSuitShoot.cs:1903
+                }
+
+                //To ensure no negative count on screen
+                if (secondsLeftUntilExit < 0) secondsLeftUntilExit = 0; // frmSuitShoot.cs:1907
+
+            }
+        }
 
         // The p KeyPress (frmSuitShoot.cs:6604-6615) ran in the DoEvents before this pass. Only the pause toggle: the
-        // debug level skip of the same key (:6756) is P3c's, behind SUITSHOOT_DEBUG.
+        // debug level skip of the same key (:6756) is P3d's, behind SUITSHOOT_DEBUG.
         if (step.Input.Keys.PausePressed && !game.GAME_Over && !boolFadingToBlack) // frmSuitShoot.cs:6608-6612
         {
             game.GAME_Paused = !game.GAME_Paused; // frmSuitShoot.cs:6613-6614
@@ -302,6 +593,119 @@ public sealed class GameScreen : IScreen<GameStep>
                 //Reset Count
                 frameFPSmillisecondssum = 0; // frmSuitShoot.cs:2067
                 frameFPScount = 0; // frmSuitShoot.cs:2068
+            }
+        }
+    }
+
+    /// <summary>
+    /// The game-over parts of frmSuitShoot_KeyDown (:6215-6234, :6358-6364), KeyPress (:6637-6653) and KeyUp
+    /// (:6379-6402), on the step's latched keys. Typed characters come from key-down mapping (README "Porting notes"),
+    /// so no control character is ever typed: 2009's removal of the '\b', '\r' and ' ' its KeyPress had appended
+    /// (:6385, :6393, :6400) has nothing to remove here, and Backspace removes one character.
+    /// </summary>
+    private void GameOverKeys(KeyboardState keys)
+    {
+        // ---- KeyDown ----
+        //On End Game
+        //Sets whether we retry or not!
+        if (boolAtEnd) // frmSuitShoot.cs:6215
+        {
+            if (!boolEntryMade) // frmSuitShoot.cs:6217
+            {
+                if (keys.EscapePressed || keys.QPressed) // frmSuitShoot.cs:6219
+                {
+                    boolJustHitGameFinalEnd = true; // frmSuitShoot.cs:6221
+                    GAME_End = true; // frmSuitShoot.cs:6222
+                    boolretry = false; // frmSuitShoot.cs:6223
+                    boolEntryMade = true; //ensures cannot reselect! // frmSuitShoot.cs:6224
+                }
+
+                if (keys.EnterPressed) // frmSuitShoot.cs:6227
+                {
+                    boolJustHitGameFinalEnd = true; // frmSuitShoot.cs:6229
+                    GAME_End = true; // frmSuitShoot.cs:6230
+                    boolretry = true; // frmSuitShoot.cs:6231
+                    boolEntryMade = true; //ensures cannot reselect! // frmSuitShoot.cs:6232
+                }
+            }
+        }
+
+        //Test (Esc kills every suit, in play too, as 2009)
+        if (keys.EscapePressed) // frmSuitShoot.cs:6358
+        {
+            for (int i = 0; i < game.Pools.Enemies.Count; i++) // frmSuitShoot.cs:6360
+            {
+                game.Pools.Enemies[i]!.JUSTDIE = true; // frmSuitShoot.cs:6362
+                game.Pools.Enemies[i]!.ISALIVE = false; // frmSuitShoot.cs:6363
+            }
+        }
+
+        // ---- KeyPress ----
+        //We are entering in a name, character by character, yay!
+        if ((boolHaveHighScore) && (!boolNameComplete) && (boolFinishedGratingOpenAnitmation) && keys.Typed is { } typed) // frmSuitShoot.cs:6638
+        {
+            foreach (char c in typed) // one KeyPress per character (:6604)
+            {
+                //Ensure not too many letters
+                if (highscoreNAME.Length < maxNumberCharactersInName) // frmSuitShoot.cs:6641
+                {
+                    boolLastPressWorked = true; // frmSuitShoot.cs:6643
+                    highscoreNAME += c; // frmSuitShoot.cs:6644
+                }
+                else
+                {
+                    boolLastPressWorked = false; // frmSuitShoot.cs:6650
+                }
+            }
+        }
+
+        // ---- KeyUp (the port acts on the key-down edge) ----
+        //Checking for deletion or completion in name entering
+        if ((boolHaveHighScore) && (!boolNameComplete)) // frmSuitShoot.cs:6379
+        {
+            if (keys.BackspacePressed && highscoreNAME.Length > 0) // frmSuitShoot.cs:6381-6383
+            {
+                highscoreNAME = highscoreNAME.Remove(highscoreNAME.Length - 1, 1); // frmSuitShoot.cs:6385 (one character: no '\b' was typed)
+            }
+
+            if ((keys.EnterPressed) && (highscoreNAME.Length > 0)) // frmSuitShoot.cs:6390
+            {
+                boolNameComplete = true; //we are done entering names // frmSuitShoot.cs:6392
+                // :6393 removed the '\r' that 2009's KeyPress had appended; none is typed here.
+            }
+
+            // Ensure no spaces (:6397-6401): Space types no character here (SuitShootApp.TypedCharacters).
+        }
+    }
+
+    /// <summary>
+    /// The menu's table check (frmSuitShoot.cs:2264-2287): read the table; a missing or tampered one is replaced by a
+    /// blank table, which is then read.
+    /// </summary>
+    private void LoadHighScoreTable()
+    {
+        //Check for the HighScore Table
+        if (!Highscoretable.DoesTableExists(HighScoreFileName)) // frmSuitShoot.cs:2264
+        {
+            //Create Table
+            Highscoretable.WriteNewBlankTable(HighScoreFileName, HighScoreTable.NumberOfHighScoresInTable); // frmSuitShoot.cs:2267
+            Highscoretable.ReadHighScoreTableToArrays(HighScoreNames, HighScoreScores, ValidationCodes
+                                                            , HighScoreTable.NumberOfHighScoresInTable, HighScoreFileName); // frmSuitShoot.cs:2269-2270
+        }
+        else
+        {
+            //Load table
+            Highscoretable.ReadHighScoreTableToArrays(HighScoreNames, HighScoreScores, ValidationCodes
+                                                            , HighScoreTable.NumberOfHighScoresInTable, HighScoreFileName); // frmSuitShoot.cs:2275-2276
+
+            //Validate the table
+            if (!Highscoretable.ValidateTable(HighScoreNames, HighScoreScores, ValidationCodes, HighScoreTable.NumberOfHighScoresInTable)) // frmSuitShoot.cs:2279
+            {
+                //Re-write high score table if someones been a fiddling
+                Highscoretable.WriteNewBlankTable(HighScoreFileName, HighScoreTable.NumberOfHighScoresInTable); // frmSuitShoot.cs:2282
+                //Read this back in
+                Highscoretable.ReadHighScoreTableToArrays(HighScoreNames, HighScoreScores, ValidationCodes
+                                                            , HighScoreTable.NumberOfHighScoresInTable, HighScoreFileName); // frmSuitShoot.cs:2285-2286
             }
         }
     }
@@ -814,11 +1218,176 @@ public sealed class GameScreen : IScreen<GameStep>
             }
         }
 
-        // The name entry, grating and high-score table (frmSuitShoot.cs:5972-6049) are P3c/P3d's.
+        //THE NAME ENTRY TABLE (SOME OF THIS SHOULD BE IN GAME UPDATE MAYBE< BUT IM TIRED RIGHT NOW)
+        //If its the end of the game, need to draw on either the high score table or name entry page
+        if (game.GAME_Over) // frmSuitShoot.cs:5972
+        {
+            if ((boolHaveHighScore) && (!boolAtEnd)) // frmSuitShoot.cs:5974
+            {
+                if (!boolFinishedGratingOpenAnitmation) // frmSuitShoot.cs:5976
+                {
+                    g.DrawImage(Grating, gratingX - (int)((GratingWidth * countGratingOpen) / 2)
+                        , gratingY - (int)((GratingHeight * countGratingOpen) / 2), (int)(GratingWidth * countGratingOpen)
+                        , (int)(GratingHeight * countGratingOpen)); // frmSuitShoot.cs:5978-5980
+                }
+
+                else
+                {
+                    //Save the multiply at 100% and draw normally
+                    g.DrawImage(Grating, gratingX - (GratingWidth / 2)
+                      , gratingY - (GratingHeight / 2), GratingWidth
+                      , GratingHeight); // frmSuitShoot.cs:5986-5988
+
+
+                    //WRITE TEXT (MeasureString's Height → the baked font size, as the messages do; kept quirk 1–3 px)
+                    g.DrawString(GameFont.EnterName, "New High Score!", Cyan, (GAMEWIDTH / 2) -
+                                    (int)(Measure(GameFont.EnterName, "New High Score!") / 2f), (GAMEHEIGHT / 2) - 37); // frmSuitShoot.cs:5992-5993
+
+                    string positionText = Highscoretable.ChangeIntPositionToString(highscorePosition); // frmSuitShoot.cs:5995
+                    g.DrawString(GameFont.EnterName, positionText, Yellow, (GAMEWIDTH / 2) -
+                                    (int)(Measure(GameFont.EnterName, positionText) / 2f), (GAMEHEIGHT / 2) - 17); // frmSuitShoot.cs:5995-5996
+
+                    g.DrawString(GameFont.EnterName, "Enter Name", Cyan, (GAMEWIDTH / 2) -
+                                    (int)(Measure(GameFont.EnterName, "Enter Name") / 2f), (GAMEHEIGHT / 2) + 3); // frmSuitShoot.cs:5998-5999
+
+                    //Draw a square for text
+                    int boxX = (GAMEWIDTH / 2) - 2 - (int)(Measure(GameFont.EnterName, "XXXXXXXXX") / 2f);
+                    int boxY = (GAMEHEIGHT / 2) + 23;
+                    int boxW = (int)(Measure(GameFont.EnterName, "XXXXXXXXX") + 4);
+                    int boxH = (int)(Font(GameFont.EnterName).Size + 2);
+                    g.FillRectangle(Black, boxX, boxY, boxW, boxH); // frmSuitShoot.cs:6002-6005
+
+                    // DrawRectangle(Pens.DarkGray, …) (:6007-6010): a 1-px outline from (x, y) to (x + w, y + h), as four lines.
+                    g.DrawLine(DarkGray, boxX, boxY, boxX + boxW, boxY); // frmSuitShoot.cs:6007-6010
+                    g.DrawLine(DarkGray, boxX + boxW, boxY, boxX + boxW, boxY + boxH); // frmSuitShoot.cs:6007-6010
+                    g.DrawLine(DarkGray, boxX + boxW, boxY + boxH, boxX, boxY + boxH); // frmSuitShoot.cs:6007-6010
+                    g.DrawLine(DarkGray, boxX, boxY + boxH, boxX, boxY); // frmSuitShoot.cs:6007-6010
+
+                    g.DrawString(GameFont.EnterName, highscoreNAME, Red, (GAMEWIDTH / 2) -
+                                    (int)(Measure(GameFont.EnterName, highscoreNAME) / 2f), (GAMEHEIGHT / 2) + 23); // frmSuitShoot.cs:6012-6013
+                }
+            }
+
+            if (boolAtEnd) // frmSuitShoot.cs:6017
+            {
+                //High Score Table
+                DrawHighScoreTable(g, timeamount, true, boolHaveHighScore); // frmSuitShoot.cs:6020
+
+                //Draw the Flashing Countdown Text
+                textRetryFlashCount += textRetryFlashSpeed * timeamount; // frmSuitShoot.cs:6023
+                if (textRetryFlashCount > 1.0) // frmSuitShoot.cs:6024
+                {
+                    //reset
+                    textRetryFlashCount = 0.0; // frmSuitShoot.cs:6027
+                    //Switch if view text or not
+                    if (textRetryDisplay) textRetryDisplay = false; // frmSuitShoot.cs:6029
+                    else textRetryDisplay = true; // frmSuitShoot.cs:6030
+
+                }
+
+                if (textRetryDisplay) // frmSuitShoot.cs:6034
+                {
+                    g.DrawString(GameFont.Retry, "Enter : Retry", Orange, (GAMEWIDTH / 2) -
+                        (int)(Measure(GameFont.Retry, "Enter : Retry") / 2f), GAMEHEIGHT - 33); // frmSuitShoot.cs:6036-6038
+                    g.DrawString(GameFont.Retry, "Escape : Return To Title", Orange, (GAMEWIDTH / 2) -
+                        (int)(Measure(GameFont.Retry, "Escape : Return To Title") / 2f), GAMEHEIGHT - 23); // frmSuitShoot.cs:6039-6041
+                }
+                string timeText = "Time Remaining: " + secondsLeftUntilExit.ToString("0", CultureInfo.InvariantCulture);
+                g.DrawString(GameFont.Retry, timeText, Red, (GAMEWIDTH / 2) -
+                    (int)(Measure(GameFont.Retry, timeText) / 2f), GAMEHEIGHT - 12); // frmSuitShoot.cs:6043-6045
+
+            }
+
+        }
 
         if (boolFadingToBlack) // frmSuitShoot.cs:6051
         {
             g.FillRectangle(Argb.FromArgb(fadeAlphaCount, 0, 0, 0), 0, 0, GAMEWIDTH, GAMEHEIGHT + BOTTOMBARHEIGHT); // frmSuitShoot.cs:6053-6054
+        }
+    }
+
+    /// <summary>
+    /// DrawHighScoreTable (frmSuitShoot.cs:6075-6195) in full: with <paramref name="endgame"/> the shade over the
+    /// playfield (:6077-6081), and row i in the colour ramp only when <paramref name="havescore"/> and it is the new
+    /// score's row (highscorePosition == i + 1, :6130-6154, :6170-6181), DarkCyan otherwise; without
+    /// <paramref name="endgame"/> row 0 is in the ramp (:6157-6164).
+    /// </summary>
+    private void DrawHighScoreTable(ISpriteDraw g, int timeamount, bool endgame, bool havescore)
+    {
+        if (endgame) // frmSuitShoot.cs:6077
+        {
+            g.FillRectangle(Argb.FromArgb(190, 0, 0, 0), 0, TOPBARHEIGHT, GAMEWIDTH, GAMEHEIGHT - BOTTOMBARHEIGHT); // frmSuitShoot.cs:6079-6080
+        }
+
+        int left = HighScoreTableX - (HighScoreFrameWidth / 2); // (HighScoreTableX - (bmpHighScoreFrame.Width / 2)), :6090
+        int top = hsYAdjust + HighScoreTableY - (HighScoreFrameHeight / 2); // hsYAdjust + HighScoreTableY - (bmpHighScoreFrame.Height / 2), :6090
+
+        //Draw the high score table on the screen (the Width - 3 is 2009's)
+        g.DrawImage(HighScoreFrame, HighScoreTableX - (HighScoreFrameWidth / 2)
+            , HighScoreTableY - (HighScoreFrameHeight / 2), HighScoreFrameWidth - 3, HighScoreFrameHeight); // frmSuitShoot.cs:6083-6084
+
+        //Write the High scores to the table
+
+        //Rank
+        g.DrawString(GameFont.HighScoreTable, "#", Cyan, left + hsRankx, top + (2 * hsLineSpacing)); // frmSuitShoot.cs:6089-6090
+        //Name
+        g.DrawString(GameFont.HighScoreTable, "Name", Cyan, left + hsNamex, top + (2 * hsLineSpacing)); // frmSuitShoot.cs:6092-6093
+        //Score
+        g.DrawString(GameFont.HighScoreTable, "Score", Cyan, left + hsScorex, top + (2 * hsLineSpacing)); // frmSuitShoot.cs:6095-6096
+        //A Line
+        g.DrawString(GameFont.HighScoreTable, "------------------------------------", Cyan, left + hsRankx, top + ((int)(2.5 * hsLineSpacing))); // frmSuitShoot.cs:6098-6099
+
+
+
+        //Top Score gets funky colours
+        if (TopScoreColourDirection == 1) // frmSuitShoot.cs:6104
+        {
+            TopScoreColourCount += timeamount * TopScoreColourRate; // frmSuitShoot.cs:6106
+            if (TopScoreColourCount > 255.0) // frmSuitShoot.cs:6107
+            {
+                TopScoreColourCount = 255.0; // frmSuitShoot.cs:6109
+                TopScoreColourDirection = -1; // frmSuitShoot.cs:6110
+            }
+        }
+        else
+        {
+            TopScoreColourCount -= timeamount * TopScoreColourRate; // frmSuitShoot.cs:6115
+            if (TopScoreColourCount < 0.0) // frmSuitShoot.cs:6116
+            {
+                TopScoreColourCount = 0.0; // frmSuitShoot.cs:6118
+                TopScoreColourDirection = +1; // frmSuitShoot.cs:6119
+            }
+        }
+
+        myTopScoreBrush = Argb.FromArgb(255, (int)TopScoreColourCount, (int)(255.0 - TopScoreColourCount), 0); // frmSuitShoot.cs:6123
+
+        //Now write the scores to screen. ToString("#,###") in the invariant culture: the same comma grouping as 2009's
+        // en-GB, and 0 formats as "" as it did.
+        for (int i = 0; i < HighScoreTable.NumberOfHighScoresInTable; i++) // frmSuitShoot.cs:6126
+        {
+            Argb brush;
+            if (i == 0) // frmSuitShoot.cs:6128
+            {
+                if (endgame) // frmSuitShoot.cs:6130
+                {
+                    brush = ((havescore) && (highscorePosition == 1)) ? myTopScoreBrush : DarkCyan; // frmSuitShoot.cs:6132-6153
+                }
+                else
+                {
+                    brush = myTopScoreBrush; // frmSuitShoot.cs:6157-6164
+                }
+            }
+            else
+            {
+                brush = ((havescore) && (highscorePosition == i + 1)) ? myTopScoreBrush : DarkCyan; // frmSuitShoot.cs:6170-6191
+            }
+
+            int y = top + ((3 + i) * hsLineSpacing);
+            g.DrawString(GameFont.HighScoreTable, (i + 1).ToString(CultureInfo.InvariantCulture), brush, left + hsRankx, y); // frmSuitShoot.cs:6134-6135, :6145-6146, :6157-6158, :6173-6174, :6184-6185
+            //Name
+            g.DrawString(GameFont.HighScoreTable, HighScoreNames[i], brush, left + hsNamex, y); // frmSuitShoot.cs:6137-6138, :6148-6149, :6160-6161, :6176-6177, :6187-6188
+            //Score
+            g.DrawString(GameFont.HighScoreTable, HighScoreScores[i].ToString("#,###", CultureInfo.InvariantCulture), brush, left + hsScorex, y); // frmSuitShoot.cs:6140-6141, :6151-6152, :6163-6164, :6179-6180, :6190-6191
         }
     }
 

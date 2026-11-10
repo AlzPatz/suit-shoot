@@ -756,12 +756,12 @@ public sealed class MenuScreen : IScreen<GameStep>
     /// <summary>
     /// DrawHighScoreTable (frmSuitShoot.cs:6075-6195) for the paths the menu reaches (endgame = false,
     /// havescore = false). The endgame shade (:6077-6081) and the highlighted new score (:6130-6154, :6170-6181, which
-    /// need highscorePosition) are P3c's (game over and name entry) and are not ported here.
+    /// need highscorePosition) are drawn by <see cref="GameScreen"/>'s copy (game over and name entry), not here.
     /// </summary>
     private void DrawHighScoreTable(ISpriteDraw g, int timeamount, bool endgame, bool havescore)
     {
-        _ = endgame; // P3c (:6077-6081, :6130-6154)
-        _ = havescore; // P3c (:6170-6181)
+        _ = endgame; // GameScreen.DrawHighScoreTable (:6077-6081, :6130-6154)
+        _ = havescore; // GameScreen.DrawHighScoreTable (:6170-6181)
 
         int left = HighScoreTableX - (HighScoreFrameWidth / 2); // (HighScoreTableX - (bmpHighScoreFrame.Width / 2)), :6090
         int top = hsYAdjust + HighScoreTableY - (HighScoreFrameHeight / 2); // hsYAdjust + HighScoreTableY - (bmpHighScoreFrame.Height / 2), :6090

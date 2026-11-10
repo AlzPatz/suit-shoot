@@ -1,15 +1,14 @@
 namespace SuitShoot.Game;
 
 /// <summary>
-/// The reading side of the 2009 high-score table, sendtodan/HighScoreTable.cs ported line by line with its names.
+/// The 2009 high-score table, sendtodan/HighScoreTable.cs ported line by line with its names: reading, the checksum,
+/// validation, the blank table, the rank of a new score, inserting it and writing the table back.
 /// The file (<see cref="DefaultFileName"/>, frmSuitShoot.cs:40) is text: line 1 the count, then one
 /// <c>NAME SCORE VALIDATIONCODE</c> line per score (HighScoreTable.cs:9-11), CRLF as 2009 wrote it on Windows.
 /// </summary>
 /// <remarks>
 /// <para>The 2009 methods took every parameter by <c>ref</c>; the needless <c>ref</c> on value parameters is dropped,
 /// and the arrays are filled in place as 2009 did.</para>
-/// <para>Not ported here (P3c: writing a score, insertion, name entry): WriteToTable (HighScoreTable.cs:184),
-/// CalculatePositionInTable (:214), AddScoreAndReSortArray (:227) and ChangeIntPositionToString (:242).</para>
 /// </remarks>
 public sealed class HighScoreTable
 {
@@ -199,6 +198,22 @@ public sealed class HighScoreTable
         WRITER.Close(); //Close file // HighScoreTable.cs:181
     }
 
+    /// <summary>
+    /// HighScoreTable.cs:184-193: the count, then one <c>NAME SCORE CODE</c> line per row, the code recomputed from the
+    /// name and score. Lines end in CRLF as 2009's StreamWriter wrote them on Windows (as <see cref="WriteNewBlankTable"/>).
+    /// </summary>
+    public void WriteToTable(string Filename, int Numberofscores, string[] Names, int[] Scores)
+    {
+        StreamWriter WRITER = File.CreateText(Filename); // HighScoreTable.cs:186
+        WRITER.NewLine = "\r\n"; // 2009 ran on Windows (Environment.NewLine); the file is CRLF on every platform
+        WRITER.WriteLine(Numberofscores.ToString()); // HighScoreTable.cs:187
+        for (int i = 0; i < Numberofscores; i++) // HighScoreTable.cs:188
+        {
+            WRITER.WriteLine(Names[i] + " " + Scores[i].ToString() + " " + this.NameAndScoreToValidationCode(Names[i], Scores[i])); // HighScoreTable.cs:190
+        }
+        WRITER.Close(); // HighScoreTable.cs:192
+    }
+
     //Quick wrapper to check if table exists from filename (relative to program directory)
     /// <summary>HighScoreTable.cs:196-200.</summary>
     public bool DoesTableExists(string Filename)
@@ -218,5 +233,73 @@ public sealed class HighScoreTable
         }
 
         return boolReturn; // HighScoreTable.cs:211
+    }
+
+    /// <summary>
+    /// HighScoreTable.cs:214-225, verbatim: one more than the number of rows <paramref name="Score"/> beats, counted
+    /// from the bottom. A score off the table gives <paramref name="NumScores"/> + 1. 2009 quirk, kept: the game takes
+    /// a position below <paramref name="NumScores"/> as a high score (frmSuitShoot.cs:1808), so beating only the last
+    /// row (position <paramref name="NumScores"/>) does not make the table.
+    /// </summary>
+    public int CalculatePositionInTable(int Score, int[] TableScores, int NumScores)
+    {
+        int countnumhigher = 0; // HighScoreTable.cs:216
+        int pos = 0; // HighScoreTable.cs:217
+        for (int i = 0; i < NumScores; i++) // HighScoreTable.cs:218
+        {
+            if (Score > TableScores[i]) countnumhigher++; // HighScoreTable.cs:220
+        }
+        pos = NumScores - (countnumhigher - 1); // HighScoreTable.cs:222
+
+        return pos; //If off table will be Numscores + 1 // HighScoreTable.cs:224
+    }
+
+    /// <summary>
+    /// HighScoreTable.cs:227-240, verbatim: moves the rows from <paramref name="Position"/> down by one (the last row
+    /// falls off) and puts the new name, score and code at row <paramref name="Position"/> (1-based).
+    /// </summary>
+    public void AddScoreAndReSortArray(int NumScores, int[] Scores, string[] Names, int[] Codes, int HighScore, string Name, int Position)
+    {
+        //Count from bottom of array, copying one above to position to make room for new score
+        for (int i = NumScores - 1; i > Position - 1; i--) // HighScoreTable.cs:230
+        {
+            Scores[i] = Scores[i - 1]; // HighScoreTable.cs:232
+            Names[i] = Names[i - 1]; // HighScoreTable.cs:233
+            Codes[i] = Codes[i - 1]; // HighScoreTable.cs:234
+        }
+        //Set new HighScoreTable score
+        Names[Position - 1] = Name; // HighScoreTable.cs:237
+        Scores[Position - 1] = HighScore; // HighScoreTable.cs:238
+        Codes[Position - 1] = this.NameAndScoreToValidationCode(Name, HighScore); // HighScoreTable.cs:239
+    }
+
+    /// <summary>HighScoreTable.cs:242-269, verbatim: "1st", "2nd", "3rd", "4th" … "20th", else the number + "th".</summary>
+    public string ChangeIntPositionToString(int Position)
+    {
+        switch (Position) // HighScoreTable.cs:244
+        {
+            case 1: return "1st"; // HighScoreTable.cs:246
+            case 2: return "2nd"; // HighScoreTable.cs:247
+            case 3: return "3rd"; // HighScoreTable.cs:248
+            case 4: return "4th"; // HighScoreTable.cs:249
+            case 5: return "5th"; // HighScoreTable.cs:250
+            case 6: return "6th"; // HighScoreTable.cs:251
+            case 7: return "7th"; // HighScoreTable.cs:252
+            case 8: return "8th"; // HighScoreTable.cs:253
+            case 9: return "9th"; // HighScoreTable.cs:254
+            case 10: return "10th"; // HighScoreTable.cs:255
+            case 11: return "11th"; // HighScoreTable.cs:256
+            case 12: return "12th"; // HighScoreTable.cs:257
+            case 13: return "13th"; // HighScoreTable.cs:258
+            case 14: return "14th"; // HighScoreTable.cs:259
+            case 15: return "15th"; // HighScoreTable.cs:260
+            case 16: return "16th"; // HighScoreTable.cs:261
+            case 17: return "17th"; // HighScoreTable.cs:262
+            case 18: return "18th"; // HighScoreTable.cs:263
+            case 19: return "19th"; // HighScoreTable.cs:264
+            case 20: return "20th"; // HighScoreTable.cs:265
+            default: return Position.ToString() + "th"; //Just the number // HighScoreTable.cs:266
+
+        }
     }
 }

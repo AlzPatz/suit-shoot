@@ -113,6 +113,76 @@ public class HighScoreTableTests
             new HighScoreTable().ReadHighScoreTableToArrays(names, scores, codes, HighScoreTable.NumberOfHighScoresInTable, path)); // :162
     }
 
+    /// <summary>
+    /// 130000 into a temp copy of the sample table: it beats 8 rows, so CalculatePositionInTable (HighScoreTable.cs:222)
+    /// gives 10 − (8 − 1) = 3; AddScoreAndReSortArray (:227-240) puts it after 166370 and 158800 and before 126030 and
+    /// drops 33580; WriteToTable (:184-193) writes a CRLF file that reads back with every code valid.
+    /// </summary>
+    [Fact]
+    public void Insert130000_LandsAtPosition3_DropsTheLastRow_AndWritesAValidCrlfTable()
+    {
+        var path = Path.Combine(TempFolder(), "HScore.ppp");
+        File.Copy(SamplePath, path);
+        var table = new HighScoreTable();
+        var names = new string[HighScoreTable.NumberOfHighScoresInTable];
+        var scores = new int[HighScoreTable.NumberOfHighScoresInTable];
+        var codes = new int[HighScoreTable.NumberOfHighScoresInTable];
+        table.ReadHighScoreTableToArrays(names, scores, codes, HighScoreTable.NumberOfHighScoresInTable, path);
+        Assert.Equal(SampleScores, scores);
+
+        int position = table.CalculatePositionInTable(130000, scores, HighScoreTable.NumberOfHighScoresInTable);
+        Assert.Equal(3, position);
+
+        table.AddScoreAndReSortArray(HighScoreTable.NumberOfHighScoresInTable, scores, names, codes, 130000, "abd", position);
+        table.WriteToTable(path, HighScoreTable.NumberOfHighScoresInTable, names, scores);
+
+        var bytes = File.ReadAllBytes(path);
+        var text = System.Text.Encoding.ASCII.GetString(bytes);
+        Assert.StartsWith("10\r\n", text);
+        Assert.EndsWith("\r\n", text);
+        Assert.Equal(11, text.Split("\r\n").Length - 1); // 11 CRLF lines
+        Assert.DoesNotContain("\n", text.Replace("\r\n", "")); // no bare LF
+
+        var readNames = new string[HighScoreTable.NumberOfHighScoresInTable];
+        var readScores = new int[HighScoreTable.NumberOfHighScoresInTable];
+        var readCodes = new int[HighScoreTable.NumberOfHighScoresInTable];
+        table.ReadHighScoreTableToArrays(readNames, readScores, readCodes, HighScoreTable.NumberOfHighScoresInTable, path);
+
+        Assert.Equal(new[] { 166370, 158800, 130000, 126030, 111490, 77440, 55340, 50930, 41420, 41310 }, readScores);
+        Assert.DoesNotContain(33580, readScores);
+        Assert.Equal(
+            new[] { "****yeh", "ownerer", "abd", "supern00b", "peeeeeep", "rubins", "rollin", "cheat", "n00b", "uber" },
+            readNames);
+        Assert.Equal(table.NameAndScoreToValidationCode("abd", 130000), readCodes[2]);
+        Assert.Contains("abd 130000 " + readCodes[2] + "\r\n", text);
+        Assert.True(table.ValidateTable(readNames, readScores, readCodes, HighScoreTable.NumberOfHighScoresInTable));
+    }
+
+    [Fact]
+    public void CalculatePositionInTable_TopAndOffTheTable()
+    {
+        var table = new HighScoreTable();
+        int[] scores = [.. SampleScores];
+        Assert.Equal(1, table.CalculatePositionInTable(200000, scores, 10)); // beats all 10: 10 − 9
+        Assert.Equal(11, table.CalculatePositionInTable(1000, scores, 10)); // beats none: NumScores + 1 (:224)
+        Assert.Equal(11, table.CalculatePositionInTable(33580, scores, 10)); // a tie is not higher (:220, strict >)
+        Assert.Equal(10, table.CalculatePositionInTable(35000, scores, 10)); // beats only the last row: 10, which the
+                                                                              // game's "< 10" (frmSuitShoot.cs:1808) refuses
+    }
+
+    [Theory]
+    [InlineData(1, "1st")]
+    [InlineData(2, "2nd")]
+    [InlineData(3, "3rd")]
+    [InlineData(4, "4th")]
+    [InlineData(10, "10th")]
+    [InlineData(20, "20th")]
+    [InlineData(21, "21th")] // the default (:266): the number + "th"
+    public void ChangeIntPositionToString_GivesThe2009Strings(int position, string expected)
+    {
+        Assert.Equal(expected, new HighScoreTable().ChangeIntPositionToString(position)); // HighScoreTable.cs:242-269
+    }
+
     [Fact]
     public void DefaultFileName_IsHScorePppBesideTheExecutable()
     {

@@ -69,13 +69,44 @@ public class ScreenManagerTests
     }
 
     [Fact]
-    public void ChangeTo_UnmanagedScreen_Throws()
+    public void ChangeTo_ScreenOutsideTheStartList_BecomesCurrentWhenApplied()
+    {
+        var log = new List<string>();
+        var a = new RecordingScreen("A", log);
+        var screens = new ScreenManager<int>([a]);
+        screens.Start();
+        log.Clear();
+
+        // A screen made on demand (a fresh game for a retry, a fresh title on quit) is accepted.
+        var x = new RecordingScreen("X", log);
+        screens.ChangeTo(x);
+        Assert.Same(a, screens.Current); // deferred
+        Assert.Empty(log);
+
+        Assert.True(screens.ApplyPendingChange());
+        Assert.Same(x, screens.Current);
+        Assert.Equal(new[] { "Exit:A", "Enter:X" }, log);
+
+        // And on to another new one, then back to a start-list screen.
+        var y = new RecordingScreen("Y", log);
+        screens.ChangeTo(y);
+        Assert.True(screens.ApplyPendingChange());
+        Assert.Same(y, screens.Current);
+        screens.ChangeTo(a);
+        Assert.True(screens.ApplyPendingChange());
+        Assert.Same(a, screens.Current);
+        Assert.Equal(new[] { "Exit:A", "Enter:X", "Exit:X", "Enter:Y", "Exit:Y", "Enter:A" }, log);
+        Assert.Same(a, Assert.Single(screens.Screens)); // the start list is unchanged
+    }
+
+    [Fact]
+    public void ChangeTo_Null_Throws()
     {
         var log = new List<string>();
         var screens = new ScreenManager<int>([new RecordingScreen("A", log)]);
         screens.Start();
 
-        Assert.Throws<ArgumentException>(() => screens.ChangeTo(new RecordingScreen("X", log)));
+        Assert.Throws<ArgumentNullException>(() => screens.ChangeTo(null!));
     }
 
     [Fact]

@@ -1,12 +1,14 @@
 namespace SuitShoot.Flow;
 
 /// <summary>
-/// Holds the ordered screens and switches between them. A <see cref="ChangeTo"/> takes effect after the current
-/// step, and the new screen's first Update is the next step (<see cref="Step"/> enforces this order).
+/// Holds the current screen and switches between screens. <see cref="Start"/> enters the first of the start list; a
+/// <see cref="ChangeTo"/> may name any screen, in the start list or not (a screen made on demand, e.g. a fresh one for
+/// each round). A change takes effect after the current step, and the new screen's first Update is the next step
+/// (<see cref="Step"/> enforces this order).
 /// </summary>
 public sealed class ScreenManager<TStep>
 {
-    private int _index;
+    private IScreen<TStep> _current;
     private IScreen<TStep>? _pending;
 
     public ScreenManager(IReadOnlyList<IScreen<TStep>> screens)
@@ -18,20 +20,22 @@ public sealed class ScreenManager<TStep>
         }
 
         Screens = screens;
+        _current = screens[0];
     }
 
+    /// <summary>The start list: <see cref="Start"/> enters its first screen.</summary>
     public IReadOnlyList<IScreen<TStep>> Screens { get; }
 
-    public IScreen<TStep> Current => Screens[_index];
+    public IScreen<TStep> Current => _current;
 
     public bool Started { get; private set; }
 
-    /// <summary>Enters the first screen.</summary>
+    /// <summary>Enters the first screen of the start list.</summary>
     public void Start()
     {
-        _index = 0;
+        _current = Screens[0];
         Started = true;
-        Current.Enter();
+        _current.Enter();
     }
 
     /// <summary>
@@ -40,23 +44,18 @@ public sealed class ScreenManager<TStep>
     /// </summary>
     public void Step(TStep step)
     {
-        Current.Update(step);
+        _current.Update(step);
         ApplyPendingChange();
     }
 
     /// <summary>
     /// Asks for a screen change. Deferred: nothing changes until <see cref="ApplyPendingChange"/>, which
     /// <see cref="Step"/> calls after the Update. A second call in the same step replaces the first.
-    /// <paramref name="next"/> must be one of <see cref="Screens"/>.
+    /// <paramref name="next"/> may be any screen, in <see cref="Screens"/> or not.
     /// </summary>
     public void ChangeTo(IScreen<TStep> next)
     {
         ArgumentNullException.ThrowIfNull(next);
-        if (IndexOf(next) < 0)
-        {
-            throw new ArgumentException("The screen is not managed by this ScreenManager.", nameof(next));
-        }
-
         _pending = next;
     }
 
@@ -70,22 +69,9 @@ public sealed class ScreenManager<TStep>
 
         var next = _pending;
         _pending = null;
-        Current.Exit();
-        _index = IndexOf(next);
-        Current.Enter();
+        _current.Exit();
+        _current = next;
+        _current.Enter();
         return true;
-    }
-
-    private int IndexOf(IScreen<TStep> screen)
-    {
-        for (var i = 0; i < Screens.Count; i++)
-        {
-            if (ReferenceEquals(Screens[i], screen))
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 }

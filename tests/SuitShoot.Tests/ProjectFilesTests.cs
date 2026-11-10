@@ -194,6 +194,9 @@ public class ProjectFilesTests
                  {
                      "dotnet test SuitShoot.slnx -p:NuGetAudit=false",
                      "dotnet run --project src/SuitShoot",
+                     // How the high-score name is typed (P3c: key-down mapping, not a text-input event).
+                     "## Porting notes",
+                     "key-down mapping",
                  })
         {
             Assert.True(readme.Contains(required, StringComparison.Ordinal), $"README.md lacks '{required}'");

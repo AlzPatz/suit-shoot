@@ -245,4 +245,119 @@ public class SampleInputTests
         latch.Frame(SuitShootApp.SampleInput(input, Identity));
         Assert.False(latch.Consume(3).Keys.QPressed);
     }
+
+    // ---- Name entry: typed characters, Backspace, Escape (frmSuitShoot.cs:6604, :6644, :6381, :6219, :6358) --------
+
+    [Fact]
+    public void LetterPressEdge_TypesTheLowerCaseLetter()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.A);
+
+        Assert.Equal("a", SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+
+        // Held without a new press edge types nothing.
+        fake.KeysPressed.Clear();
+        fake.KeysHeld.Add(KeyCode.A);
+        Assert.Null(SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+    }
+
+    [Fact]
+    public void ShiftHeld_TypesUpperCase_EitherShift()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.A);
+        fake.KeysHeld.Add(KeyCode.ShiftLeft);
+        Assert.Equal("A", SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+
+        fake.KeysHeld.Clear();
+        fake.KeysHeld.Add(KeyCode.ShiftRight);
+        fake.KeysPressed.Clear();
+        fake.KeysPressed.Add(KeyCode.Z);
+        Assert.Equal("Z", SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+    }
+
+    [Fact]
+    public void DigitAndPunctuation_TypeTheirCharacters()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.Number1);
+        Assert.Equal("1", SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+
+        fake.KeysPressed.Clear();
+        fake.KeysPressed.Add(KeyCode.Minus);
+        Assert.Equal("-", SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+
+        // Space types nothing (2009 removed a typed space again, frmSuitShoot.cs:6397-6401).
+        fake.KeysPressed.Clear();
+        fake.KeysPressed.Add(KeyCode.Space);
+        Assert.Null(SuitShootApp.SampleInput(input, Identity).Keys.Typed);
+    }
+
+    [Fact]
+    public void EscapeAndBackspaceEdges_ForExactlyOneStep_AndAreAnyKey()
+    {
+        var (input, fake) = FakeInput.Create();
+        var latch = new StepInput();
+
+        fake.KeysPressed.Add(KeyCode.Escape);
+        var esc = SuitShootApp.SampleInput(input, Identity).Keys;
+        Assert.True(esc.EscapePressed);
+        Assert.False(esc.BackspacePressed);
+        Assert.Null(esc.Typed);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        var step1 = latch.Consume(1).Keys;
+        Assert.True(step1.EscapePressed);
+        Assert.True(step1.AnyPressed);
+        Assert.False(latch.Consume(2).Keys.EscapePressed);
+
+        fake.KeysPressed.Clear();
+        fake.KeysPressed.Add(KeyCode.BackSpace);
+        var back = SuitShootApp.SampleInput(input, Identity).Keys;
+        Assert.True(back.BackspacePressed);
+        Assert.False(back.EscapePressed);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        var step3 = latch.Consume(3).Keys;
+        Assert.True(step3.BackspacePressed);
+        Assert.True(step3.AnyPressed);
+        Assert.False(latch.Consume(4).Keys.BackspacePressed);
+    }
+
+    [Fact]
+    public void Latch_JoinsTwoFramesTypedCharacters_ThenClears_AndATypedCharIsAnyKey()
+    {
+        var (input, fake) = FakeInput.Create();
+        var latch = new StepInput();
+
+        fake.KeysPressed.Add(KeyCode.A);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        fake.KeysPressed.Clear();
+        fake.KeysPressed.Add(KeyCode.B);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+
+        var keys = latch.Consume(1).Keys;
+        Assert.Equal("ab", keys.Typed);
+        Assert.Null(latch.Consume(2).Keys.Typed);
+
+        // A typed character alone (no named key) is a KeyDown (frmSuitShoot.cs:6238).
+        var typedOnly = new StepInput();
+        typedOnly.Frame(new FrameInput(false, false, false, false, false, false, Vector2.Zero,
+            Keys: new KeyboardFrame(false, false, false, false, false, false, false, false, false, false, false, Typed: "x")));
+        var k = typedOnly.Consume(1).Keys;
+        Assert.Equal("x", k.Typed);
+        Assert.True(k.AnyPressed);
+    }
+
+    [Fact]
+    public void DownAndEnterEdges_ReachTheMenuKeys()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.Down);
+        fake.KeysPressed.Add(KeyCode.Enter);
+
+        var keys = OneStep(input, Identity).Keys;
+        Assert.True(keys.DownPressed); // frmSuitShoot.cs:6273
+        Assert.True(keys.EnterPressed); // frmSuitShoot.cs:6300, :6227, :6390
+        Assert.True(keys.AnyPressed);
+    }
 }

@@ -29,7 +29,7 @@ public sealed class GameModel
     public GamePools Pools { get; }
     public SpawnSystem Spawn { get; }
 
-    public int PlayerScore { get; private set; } // frmSuitShoot.cs:277, 0 at :1479
+    public int PlayerScore { get; internal set; } // frmSuitShoot.cs:277, 0 at :1479 (internal set: tests place a score)
 
     public int TotalEnemiesKilledThisRound { get; internal set; } // frmSuitShoot.cs:601
 
@@ -44,7 +44,7 @@ public sealed class GameModel
     public int GAME_CurrentPauseBetweenStages { get; private set; } // frmSuitShoot.cs:508
 
     public bool GAME_Over { get; private set; } // frmSuitShoot.cs:518
-    public bool boolJustGameOver { get; private set; } // frmSuitShoot.cs:519
+    public bool boolJustGameOver { get; internal set; } // frmSuitShoot.cs:519 (internal set: GameScreen clears it, :1788)
     public bool boolCheckedTime { get; private set; } // frmSuitShoot.cs:840
 
     public int playerExplosionFrame { get; private set; } // frmSuitShoot.cs:355

@@ -35,8 +35,13 @@ public class GameScreenTests
         var sound = new SoundManager(fake);
         SoundTable.LoadAll(sound, "/any", new StringWriter());
         var rnd = new FastRandom(7);
+        // The game never ends in these tests: the seams throw if it asks for another screen; the table file is never
+        // touched (it is only read once a game is over).
         var screen = new GameScreen(
-            new GameModel(rnd, NoSpawn()), new EffectsModel(rnd), Fonts, new MusicPlayer(sound), debug ?? DebugSettings.Off);
+            new GameModel(rnd, NoSpawn()), new EffectsModel(rnd), Fonts, new MusicPlayer(sound), debug ?? DebugSettings.Off,
+            () => throw new InvalidOperationException("toTitle"), () => throw new InvalidOperationException("toGame"),
+            _ => throw new InvalidOperationException("changeTo"),
+            Path.Combine(Path.GetTempPath(), "suitshoot-unused-" + Guid.NewGuid().ToString("N"), "HScore.ppp"));
         return (screen, fake);
     }
 

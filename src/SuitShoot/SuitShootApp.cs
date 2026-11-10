@@ -13,15 +13,17 @@ namespace SuitShoot;
 /// The yak2d application shell: a 300×510 logical screen (GAMEWIDTH 300, GAMEHEIGHT 450 + BOTTOMBARHEIGHT 60,
 /// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1), the sprite layer
 /// (<see cref="SpriteBatch"/>, including the 2009 text as BMFont glyphs, <see cref="GameFonts"/>) and the music (<see cref="MusicPlayer"/> over MiniAudioEx; with no audio device the
-/// game runs silent after one stderr line). The game starts straight into play on the <see cref="GameScreen"/>
-/// (keyboard and mouse sampled by <see cref="SampleInput"/>); SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar.
+/// game runs silent after one stderr line). The game starts on the <see cref="TitleScreen"/>; the screens run title →
+/// menu → game → game over → name entry → high-score table → retry or the title (<see cref="AppScreens"/>; keyboard and
+/// mouse sampled by <see cref="SampleInput"/>), and the menu's Exit ends the loop (<see cref="Quit"/>);
+/// SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar.
 /// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
 /// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
 /// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
 /// 300×510 that fits the monitor's usable area, at least 1×. In a check run (<see cref="WindowSettings.CheckMode"/>)
 /// the window stays 300×510 and the fullscreen keys are off. Nothing is remembered between runs.
 /// </summary>
-public sealed class SuitShootApp : IApplication
+public sealed class SuitShootApp : IApplication, IAppControl
 {
     private static readonly Colour ClearColour = new(0f, 0f, 0f, 1f);
 
@@ -53,8 +55,10 @@ public sealed class SuitShootApp : IApplication
     private SpriteBatch _sprites = null!;
     private readonly StepDrawList _requests = new();
     private Yak2DSpriteRenderer _renderer = null!;
-    // The screens; for now the game screen only (P3a puts the title first).
+    // The screens (AppScreens): starts on the title; the menu, each game and each later title are made as they are needed.
     private ScreenManager<GameStep> _screens = null!;
+    // Set by the menu's Exit (Quit, frmSuitShoot.cs:6332-6334); the next Update ends the yak2d loop.
+    private bool _quitRequested;
 
     // Audio: the device (or the silent fallback), the named sounds and the one-at-a-time music player.
     private SoundStartup _audio = null!;
@@ -108,11 +112,9 @@ public sealed class SuitShootApp : IApplication
         SoundTable.LoadAll(_sound, AppContext.BaseDirectory, Console.Error);
         _music = new MusicPlayer(_sound);
 
-        // The game starts straight into play (P3a puts the title first). One FastRandom, as the form's single rnd
-        // (frmSuitShoot.cs:452), drives the game model and the effects.
-        var rnd = new Game.FastRandom();
-        _screens = new ScreenManager<GameStep>(
-            [new GameScreen(new Game.GameModel(rnd), new Game.EffectsModel(rnd), _fonts, _music, _debug)]);
+        // The title first, then menu, game, game over and back (AppScreens). One FastRandom, as the form's single rnd
+        // (frmSuitShoot.cs:452), drives every screen and model.
+        _screens = AppScreens.Create(new Game.FastRandom(), _fonts, _music, _debug, this);
         _screens.Start();
 
         // Each step starts a fresh draw list, steps the current screen (which records into the list), then fade
@@ -136,7 +138,9 @@ public sealed class SuitShootApp : IApplication
     /// mapped from window pixels to game pixels through the letterbox (<see cref="WindowLayout.WindowToGame"/>); a
     /// pointer in a black bar is "not over the window" (not clamped), so a click there is ignored like a click outside
     /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Up = thrust (:6246-6248), Space = fire (:6354),
-    /// A = super gun (:6355), the P press that toggles pause (:6610) and the Q press that skips the title (:6618).
+    /// A = super gun (:6355), the P press that toggles pause (:6610), the Q press that skips the title (:6618), the
+    /// menu's Down (:6273) and Enter (:6300), Escape (:6219, :6358), Backspace (:6381) and the characters typed for
+    /// the high-score name (<see cref="TypedCharacters"/>, :6604, :6644).
     /// </summary>
     public static FrameInput SampleInput(IInput input, WindowLayout layout)
     {
@@ -153,7 +157,12 @@ public sealed class SuitShootApp : IApplication
             APressed: input.WasKeyPressedThisFrame(KeyCode.A),
             AHeld: input.IsKeyCurrentlyPressed(KeyCode.A),
             PPressed: input.WasKeyPressedThisFrame(KeyCode.P),
-            QPressed: input.WasKeyPressedThisFrame(KeyCode.Q));
+            QPressed: input.WasKeyPressedThisFrame(KeyCode.Q),
+            DownPressed: input.WasKeyPressedThisFrame(KeyCode.Down),
+            EnterPressed: input.WasKeyPressedThisFrame(KeyCode.Enter),
+            EscapePressed: input.WasKeyPressedThisFrame(KeyCode.Escape),
+            BackspacePressed: input.WasKeyPressedThisFrame(KeyCode.BackSpace),
+            Typed: TypedCharacters(input));
         return new FrameInput(
             LeftPressed: input.WasMousePressedThisFrame(MouseButton.Left),
             LeftReleased: input.WasMouseReleasedThisFrame(MouseButton.Left),
@@ -164,6 +173,49 @@ public sealed class SuitShootApp : IApplication
             MousePosition: game,
             MouseOverWindow: input.IsMouseOverWindow && inside,
             Keys: keys);
+    }
+
+    /// <summary>
+    /// The typed-character keys: (key, character, character with Shift). The letters A..Z, the digits 0..9 and
+    /// - . , (frmSuitShoot.cs:6644 appended any KeyPress character; the port maps key-down edges, see
+    /// <see cref="TypedCharacters"/>). Space is left out: 2009 removed a typed space again on KeyUp (:6397-6401).
+    /// </summary>
+    private static readonly (KeyCode Key, char Lower, char Upper)[] TypedKeys =
+    [
+        (KeyCode.A, 'a', 'A'), (KeyCode.B, 'b', 'B'), (KeyCode.C, 'c', 'C'), (KeyCode.D, 'd', 'D'),
+        (KeyCode.E, 'e', 'E'), (KeyCode.F, 'f', 'F'), (KeyCode.G, 'g', 'G'), (KeyCode.H, 'h', 'H'),
+        (KeyCode.I, 'i', 'I'), (KeyCode.J, 'j', 'J'), (KeyCode.K, 'k', 'K'), (KeyCode.L, 'l', 'L'),
+        (KeyCode.M, 'm', 'M'), (KeyCode.N, 'n', 'N'), (KeyCode.O, 'o', 'O'), (KeyCode.P, 'p', 'P'),
+        (KeyCode.Q, 'q', 'Q'), (KeyCode.R, 'r', 'R'), (KeyCode.S, 's', 'S'), (KeyCode.T, 't', 'T'),
+        (KeyCode.U, 'u', 'U'), (KeyCode.V, 'v', 'V'), (KeyCode.W, 'w', 'W'), (KeyCode.X, 'x', 'X'),
+        (KeyCode.Y, 'y', 'Y'), (KeyCode.Z, 'z', 'Z'),
+        (KeyCode.Number0, '0', '0'), (KeyCode.Number1, '1', '1'), (KeyCode.Number2, '2', '2'),
+        (KeyCode.Number3, '3', '3'), (KeyCode.Number4, '4', '4'), (KeyCode.Number5, '5', '5'),
+        (KeyCode.Number6, '6', '6'), (KeyCode.Number7, '7', '7'), (KeyCode.Number8, '8', '8'),
+        (KeyCode.Number9, '9', '9'),
+        (KeyCode.Minus, '-', '_'), (KeyCode.Period, '.', '>'), (KeyCode.Comma, ',', '<'),
+    ];
+
+    /// <summary>
+    /// The characters typed this frame, for the high-score name (WinForms KeyPress, frmSuitShoot.cs:6604, :6644). The
+    /// port maps key-down edges (<c>WasKeyPressedThisFrame</c>) of the keys in <see cref="TypedKeys"/> to characters,
+    /// upper case (or the shifted punctuation) while either Shift is held; this is not a text-input event (README
+    /// "Porting notes"). Null when no such key went down. Several keys in one frame come in table order.
+    /// </summary>
+    public static string? TypedCharacters(IInput input)
+    {
+        bool shift = input.IsKeyCurrentlyPressed(KeyCode.ShiftLeft) || input.IsKeyCurrentlyPressed(KeyCode.ShiftRight);
+        System.Text.StringBuilder? typed = null;
+        foreach (var (key, lower, upper) in TypedKeys)
+        {
+            if (input.WasKeyPressedThisFrame(key))
+            {
+                typed ??= new System.Text.StringBuilder();
+                typed.Append(shift ? upper : lower);
+            }
+        }
+
+        return typed?.ToString();
     }
 
     /// <summary>
@@ -355,8 +407,17 @@ public sealed class SuitShootApp : IApplication
             services.Display.SetDisplayState(state);
         }
 
-        // False ends the yak2d loop: only once the last capture is written and SUITSHOOT_SHOT_EXIT=1.
-        return !_capture.ExitRequested;
+        // False ends the yak2d loop: once the last capture is written and SUITSHOOT_SHOT_EXIT=1, or after the menu's Exit.
+        return !_capture.ExitRequested && !_quitRequested;
+    }
+
+    /// <summary>
+    /// The menu's Exit (frmSuitShoot.cs:6332-6334: <c>running = false; ALIVE = false; this.Dispose();</c>): the next
+    /// <see cref="Update"/> returns false, which ends the yak2d loop and closes the window.
+    /// </summary>
+    public void Quit()
+    {
+        _quitRequested = true; // frmSuitShoot.cs:6332-6334
     }
 
     public void PreDrawing(IServices services, float timeSinceLastDrawSeconds, float timeSinceLastUpdateSeconds)
