@@ -1,0 +1,336 @@
+using System.Numerics;
+using SuitShoot.Engine;
+using SuitShoot.Tools;
+using Yak2D;
+
+namespace SuitShoot;
+
+/// <summary>
+/// The yak2d application shell: a 300×510 logical screen (GAMEWIDTH 300, GAMEHEIGHT 450 + BOTTOMBARHEIGHT 60,
+/// frmSuitShoot.cs:49-52), a fixed 60 Hz logic step (<see cref="GameLoop"/>, Q1) and, for now, a placeholder screen
+/// that clears to black.
+/// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
+/// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
+/// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
+/// 300×510 that fits the monitor's usable area, at least 1×. In a check run (<see cref="WindowSettings.CheckMode"/>)
+/// the window stays 300×510 and the fullscreen keys are off. Nothing is remembered between runs.
+/// </summary>
+public sealed class SuitShootApp : IApplication
+{
+    private static readonly Colour ClearColour = new(0f, 0f, 0f, 1f);
+
+    private readonly WindowSettings _window = WindowSettings.FromEnvironment();
+
+    private GameLoop _loop = null!;
+    private IDrawStage _stage = null!;
+    private ICamera2D _camera = null!;
+    // The game is drawn here at 300x510 (Point sampler) and capture reads it back from here. It is then copied
+    // nearest-pixel into _prescaled (300N x 510N, Linear sampler), and _prescaled is copied bilinear into the centred
+    // _letterbox viewport of the window: "sharp bilinear". The sampler used by a Copy is the source's.
+    private IRenderTarget _offscreen = null!;
+    private IRenderTarget _prescaled = null!;
+    private IViewport _letterbox = null!;
+    private WindowLayout _layout = WindowLayout.Fit((int)CoordinateHelper.Width, (int)CoordinateHelper.Height);
+    // Set when the swapchain is re-created (or resources are made), so PreDrawing rebuilds the viewport.
+    private bool _layoutStale;
+    // The default size is applied once; a repeated CreateResources must not undo a size the user has chosen since.
+    private bool _defaultSizeApplied;
+    // GameLoop.Tick counts completed fixed steps; tick N is the state after N steps (tick 60 = one second of logic).
+    private readonly FrameCapture _capture = new(CaptureSettings.FromEnvironment());
+
+    public const string WindowTitle = "Suit Shoot";
+
+    public StartupConfig Configure() => CreateStartupConfig();
+
+    // Static so StartupConfigTests can check it without a window.
+    public static StartupConfig CreateStartupConfig() => new()
+    {
+        // Do not remove the update-period settings below. With UpdatePeriodType and
+        // FixedOrSmallestUpdateTimeStepInSeconds left at their C# defaults, yak2d calls Update with
+        // timeSinceLastUpdateSeconds = 0 every time (the "dead clock"). FixedStepClock.Advance(0) then
+        // returns 0 steps, so no logic runs and the tick counter (and frame capture) never moves.
+        // A fixed 1/60 s period gives dt = 1/60 per Update, which is exactly one FixedStepClock step.
+        UpdatePeriodType = UpdatePeriod.Fixed,
+        FixedOrSmallestUpdateTimeStepInSeconds = 1f / 60f,
+        ProcessFractionalUpdatesBeforeDraw = false,
+        RequireAtleastOneUpdatePerDraw = false,
+        SyncToVerticalBlank = true,
+        FpsCalculationUpdatePeriod = 1f,
+        WindowTitle = SuitShootApp.WindowTitle,
+        // StartupConfig.WindowWidth/WindowHeight are int.
+        WindowWidth = (int)CoordinateHelper.Width,
+        WindowHeight = (int)CoordinateHelper.Height,
+        // The start size is 300x510 (1x); CreateResources grows it to the default size outside check runs.
+        WindowIsResizable = true,
+    };
+
+    public void OnStartup()
+    {
+        var input = new StepInput(AutoclickSettings.FromEnvironment().Ticks, InputScriptSettings.FromEnvironment().Events);
+        // The placeholder screen has no logic yet. While a listed tick awaits its read-back no step runs, so
+        // tick_N.png is the state after step N.
+        _loop = new GameLoop(input, step: (_, _) => { }, _capture.OnTick, () => _capture.AwaitingRender);
+    }
+
+    /// <summary>
+    /// One update's mouse input: every button field comes from yak2d's per-update flags; <see cref="StepInput"/>
+    /// latches the edges between steps. The real mouse is mapped from window pixels to game pixels through the
+    /// letterbox (<see cref="WindowLayout.WindowToGame"/>); a pointer in a black bar is "not over the window" (not
+    /// clamped), so a click there is ignored like a click outside the window.
+    /// </summary>
+    public static FrameInput SampleInput(IInput input, WindowLayout layout)
+    {
+        var (game, inside) = layout.WindowToGame(input.MousePosition);
+        return new FrameInput(
+            LeftPressed: input.WasMousePressedThisFrame(MouseButton.Left),
+            LeftReleased: input.WasMouseReleasedThisFrame(MouseButton.Left),
+            LeftHeld: input.IsMouseCurrentlyPressed(MouseButton.Left),
+            RightPressed: input.WasMousePressedThisFrame(MouseButton.Right),
+            RightReleased: input.WasMouseReleasedThisFrame(MouseButton.Right),
+            RightHeld: input.IsMouseCurrentlyPressed(MouseButton.Right),
+            MousePosition: game,
+            MouseOverWindow: input.IsMouseOverWindow && inside);
+    }
+
+    /// <summary>
+    /// The fullscreen keys: F11 released, or Enter released while either Alt is held, toggles between borderless
+    /// fullscreen and <see cref="DisplayState.Normal"/>; Esc released in borderless fullscreen goes back to Normal.
+    /// Anything else, or a check run, gives null (no change). Exclusive fullscreen is never chosen.
+    /// </summary>
+    public static DisplayState? NextDisplayState(
+        DisplayState current, bool f11Released, bool enterReleased, bool altHeld, bool escReleased, bool checkMode)
+    {
+        if (checkMode)
+        {
+            return null;
+        }
+
+        if (f11Released || (enterReleased && altHeld))
+        {
+            return current == DisplayState.BorderlessFullScreen ? DisplayState.Normal : DisplayState.BorderlessFullScreen;
+        }
+
+        if (escReleased && current == DisplayState.BorderlessFullScreen)
+        {
+            return DisplayState.Normal;
+        }
+
+        return null;
+    }
+
+    public bool CreateResources(IServices services)
+    {
+        _stage = services.Stages.CreateDrawStage();
+        // Virtual resolution 300x510, zoom 1: one yak2d unit is one 2009 game pixel (centre origin, y up;
+        // CoordinateHelper.GameToScreen maps the 2009 top-left coordinates).
+        _camera = services.Cameras.CreateCamera2D((uint)CoordinateHelper.Width, (uint)CoordinateHelper.Height, 1f);
+        _offscreen = services.Surfaces.CreateRenderTarget(
+            (uint)CoordinateHelper.Width, (uint)CoordinateHelper.Height, false, SamplerType.Point, 1);
+        _prescaled = services.Surfaces.CreateRenderTarget(
+            (uint)_layout.IntermediateWidth, (uint)_layout.IntermediateHeight, false, SamplerType.Linear, 1);
+        _letterbox = services.Stages.CreateViewport((uint)_layout.X, (uint)_layout.Y, (uint)_layout.W, (uint)_layout.H);
+        _layoutStale = true;
+        _capture.CreateResources(services);
+
+        // Default size: 2x (600x1020) when it fits the monitor's usable area, else the largest whole multiple of
+        // 300x510 that does, at least 1x; once, never in a check run. If the monitor can't be queried the window stays
+        // 300x510. Nothing is written to disk.
+        if (!_window.CheckMode && !_defaultSizeApplied)
+        {
+            _defaultSizeApplied = true;
+            SetMinimumWindowSize();
+            var display = services.Display;
+            var bounds = UsableBoundsForWindow(
+                display.WindowPositionX,
+                display.WindowPositionY,
+                (int)display.WindowResolutionWidth,
+                (int)display.WindowResolutionHeight);
+            if (bounds is { } b)
+            {
+                var n = WindowLayout.DefaultScale(b.W, b.H);
+                var w = (int)CoordinateHelper.Width * n;
+                var h = (int)CoordinateHelper.Height * n;
+                display.SetWindowResolution((uint)w, (uint)h);
+                // Under Wayland the compositor may ignore the position.
+                display.WindowPositionX = b.X + ((b.W - w) / 2);
+                display.WindowPositionY = b.Y + ((b.H - h) / 2);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Sets the SDL window's minimum size to <see cref="WindowLayout.MinWindowWidth"/>×<see cref="WindowLayout.MinWindowHeight"/>
+    /// (300×510) in SDL window units (yak2d has no window-size API), so a corner drag can't shrink the window below 1×.
+    /// SDL numbers windows from 1 and this app has one, so the first non-null window for ids 1..8 is used. Called only
+    /// from <see cref="CreateResources"/>, after the window exists. Any failure (no window, exception) is silent: the
+    /// game then runs without a minimum. The default size is never below the minimum (DefaultScale is at least 1), so
+    /// it needs no clamp.
+    /// </summary>
+    private static unsafe void SetMinimumWindowSize()
+    {
+        try
+        {
+            var sdl = global::Silk.NET.SDL.SdlProvider.SDL.Value;
+            for (uint id = 1; id <= 8; id++)
+            {
+                var window = sdl.GetWindowFromID(id);
+                if (window != null)
+                {
+                    sdl.SetWindowMinimumSize(window, WindowLayout.MinWindowWidth, WindowLayout.MinWindowHeight);
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // Silent by design: no minimum size.
+        }
+    }
+
+    /// <summary>
+    /// The usable area of the monitor holding the window's centre, else display 0, from SDL (yak2d has no
+    /// monitor API), in the SDL/X11 window's own pixel units (under Wayland via Xwayland that is Xwayland's scaled
+    /// space, not the panel's pixels), clamped to that monitor's bounds by <see cref="WindowLayout.ClampToDisplay"/>.
+    /// Called only from <see cref="CreateResources"/>, after the window exists. Any failure or exception gives null.
+    /// </summary>
+    private static (int X, int Y, int W, int H)? UsableBoundsForWindow(int windowX, int windowY, int windowW, int windowH)
+    {
+        try
+        {
+            var sdl = global::Silk.NET.SDL.SdlProvider.SDL.Value;
+            var count = sdl.GetNumVideoDisplays();
+            if (count < 1)
+            {
+                return null;
+            }
+
+            var cx = windowX + (windowW / 2);
+            var cy = windowY + (windowH / 2);
+            var chosen = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var rect = default(global::Silk.NET.Maths.Rectangle<int>);
+                if (sdl.GetDisplayBounds(i, ref rect) == 0
+                    && cx >= rect.Origin.X && cx < rect.Origin.X + rect.Size.X
+                    && cy >= rect.Origin.Y && cy < rect.Origin.Y + rect.Size.Y)
+                {
+                    chosen = i;
+                    break;
+                }
+            }
+
+            var usable = default(global::Silk.NET.Maths.Rectangle<int>);
+            if (sdl.GetDisplayUsableBounds(chosen, ref usable) != 0)
+            {
+                return null;
+            }
+
+            var bounds = default(global::Silk.NET.Maths.Rectangle<int>);
+            if (sdl.GetDisplayBounds(chosen, ref bounds) != 0)
+            {
+                return null;
+            }
+
+            // Under X11 the usable area can span every monitor; keep only the chosen display's part of it.
+            return WindowLayout.ClampToDisplay(
+                (usable.Origin.X, usable.Origin.Y, usable.Size.X, usable.Size.Y),
+                (bounds.Origin.X, bounds.Origin.Y, bounds.Size.X, bounds.Size.Y));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void ProcessMessage(FrameworkMessage msg, IServices services)
+    {
+        // yak2d resizes the swapchain itself after a resize or display-state change; rebuild the letterbox for it.
+        if (msg == FrameworkMessage.SwapChainFramebufferReCreated)
+        {
+            _layoutStale = true;
+        }
+    }
+
+    public bool Update(IServices services, float timeSinceLastUpdateSeconds)
+    {
+        // Whole fixed 1/60 s steps (Q1); see GameLoop.
+        _loop.Frame(timeSinceLastUpdateSeconds, SampleInput(services.Input, _layout));
+
+        // F11 / Alt+Enter / Esc: borderless fullscreen (off in check runs).
+        var input = services.Input;
+        var next = NextDisplayState(
+            services.Display.DisplayState,
+            input.WasKeyReleasedThisFrame(KeyCode.F11),
+            input.WasKeyReleasedThisFrame(KeyCode.Enter),
+            input.IsKeyCurrentlyPressed(KeyCode.AltLeft) || input.IsKeyCurrentlyPressed(KeyCode.AltRight),
+            input.WasKeyReleasedThisFrame(KeyCode.Escape),
+            _window.CheckMode);
+        if (next is { } state)
+        {
+            services.Display.SetDisplayState(state);
+        }
+
+        // False ends the yak2d loop: only once the last capture is written and SUITSHOOT_SHOT_EXIT=1.
+        return !_capture.ExitRequested;
+    }
+
+    public void PreDrawing(IServices services, float timeSinceLastDrawSeconds, float timeSinceLastUpdateSeconds)
+    {
+        // Refit the letterbox when the window size changed or the swapchain was re-created; the prescale target is
+        // rebuilt only when its whole-number multiple N changes. The camera and _offscreen stay 300x510.
+        var w = (int)services.Display.WindowResolutionWidth;
+        var h = (int)services.Display.WindowResolutionHeight;
+        if (_layoutStale || w != _layout.WindowWidth || h != _layout.WindowHeight)
+        {
+            var next = WindowLayout.Fit(w, h);
+            services.Stages.DestroyViewport(_letterbox);
+            _letterbox = services.Stages.CreateViewport((uint)next.X, (uint)next.Y, (uint)next.W, (uint)next.H);
+            if (next.N != _layout.N)
+            {
+                services.Surfaces.DestroySurface(_prescaled);
+                _prescaled = services.Surfaces.CreateRenderTarget(
+                    (uint)next.IntermediateWidth, (uint)next.IntermediateHeight, false, SamplerType.Linear, 1);
+            }
+
+            _layout = next;
+            _layoutStale = false;
+        }
+
+        // The camera stays at the origin: CoordinateHelper.GameToScreen does the 2009 top-left mapping.
+        services.Cameras.SetCamera2DFocusAndZoom(_camera, Vector2.Zero, 1f);
+    }
+
+    public void Drawing(
+        IDrawing drawing,
+        IFps fps,
+        IInput input,
+        ICoordinateTransforms transforms,
+        float timeSinceLastDrawSeconds,
+        float timeSinceLastUpdateSeconds)
+    {
+        // Placeholder screen: nothing is drawn; Rendering clears the offscreen target to black.
+    }
+
+    public void Rendering(IRenderQueue queue, IRenderTarget windowRenderTarget)
+    {
+        queue.ClearColour(_offscreen, ClearColour);
+        queue.ClearDepth(_offscreen);
+        queue.Draw(_stage, _camera, _offscreen);
+        // Capture reads the 300x510 _offscreen, before the window copies, so shots stay 300x510.
+        _capture.Rendering(queue, _offscreen);
+        // The window isn't auto-cleared: clear it so the bars are black.
+        queue.ClearColour(windowRenderTarget, ClearColour);
+        // Point sampler: nearest-pixel whole-number upscale to 300N x 510N.
+        queue.Copy(_offscreen, _prescaled);
+        // Linear sampler: bilinear into the centred letterbox viewport.
+        queue.SetViewport(_letterbox);
+        queue.Copy(_prescaled, windowRenderTarget);
+        queue.RemoveViewport();
+    }
+
+    public void Shutdown()
+    {
+    }
+}

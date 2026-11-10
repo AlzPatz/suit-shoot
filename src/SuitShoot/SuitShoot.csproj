@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>SuitShoot</RootNamespace>
+    <Product>Suit Shoot</Product>
+    <AssemblyTitle>Suit Shoot</AssemblyTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Yak2D" Version="1.2.3" />
+    <PackageReference Include="JAJ.Packages.MiniAudioEx" Version="3.3.0" />
+    <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
+  </ItemGroup>
+
+  <!-- The game references the flow library, never the other way round. -->
+  <ItemGroup>
+    <ProjectReference Include="..\SuitShoot.Flow\SuitShoot.Flow.csproj" />
+  </ItemGroup>
+
+</Project>
