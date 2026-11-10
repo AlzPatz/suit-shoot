@@ -136,7 +136,7 @@ public sealed class SuitShootApp : IApplication
     /// mapped from window pixels to game pixels through the letterbox (<see cref="WindowLayout.WindowToGame"/>); a
     /// pointer in a black bar is "not over the window" (not clamped), so a click there is ignored like a click outside
     /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Up = thrust (:6246-6248), Space = fire (:6354),
-    /// A = super gun (:6355), and the P press that toggles pause (:6610).
+    /// A = super gun (:6355), the P press that toggles pause (:6610) and the Q press that skips the title (:6618).
     /// </summary>
     public static FrameInput SampleInput(IInput input, WindowLayout layout)
     {
@@ -152,7 +152,8 @@ public sealed class SuitShootApp : IApplication
             SpaceHeld: input.IsKeyCurrentlyPressed(KeyCode.Space),
             APressed: input.WasKeyPressedThisFrame(KeyCode.A),
             AHeld: input.IsKeyCurrentlyPressed(KeyCode.A),
-            PPressed: input.WasKeyPressedThisFrame(KeyCode.P));
+            PPressed: input.WasKeyPressedThisFrame(KeyCode.P),
+            QPressed: input.WasKeyPressedThisFrame(KeyCode.Q));
         return new FrameInput(
             LeftPressed: input.WasMousePressedThisFrame(MouseButton.Left),
             LeftReleased: input.WasMouseReleasedThisFrame(MouseButton.Left),

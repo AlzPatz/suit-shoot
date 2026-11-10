@@ -225,4 +225,24 @@ public class SampleInputTests
         latch.Frame(SuitShootApp.SampleInput(input, Identity));
         Assert.False(latch.Consume(3).Keys.PausePressed);
     }
+
+    [Fact]
+    public void QPressEdge_IsQPressedForExactlyOneStep()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.Q);
+        var latch = new StepInput();
+
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        var first = latch.Consume(1).Keys;
+        Assert.True(first.QPressed); // frmSuitShoot.cs:6618
+        Assert.False(first.PausePressed);
+        Assert.False(latch.Consume(2).Keys.QPressed);
+
+        // Held without a new press edge does not skip again.
+        fake.KeysPressed.Clear();
+        fake.KeysHeld.Add(KeyCode.Q);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        Assert.False(latch.Consume(3).Keys.QPressed);
+    }
 }
