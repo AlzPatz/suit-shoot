@@ -117,8 +117,9 @@ public sealed class EntityPool<T> where T : class
 }
 
 /// <summary>
-/// The three 2009 entity arrays (frmSuitShoot.cs:67-69, :965-967). Only the array capacity is applied here; the stage's
-/// MaxNumberOfEnemies guard (frmSuitShoot.cs:4022 and the formation cases) belongs to spawning.
+/// The four 2009 entity arrays (frmSuitShoot.cs:67-69, :965-967, and the power-ups :658-659). Only the array capacity
+/// is applied here; the stage's MaxNumberOfEnemies guard (frmSuitShoot.cs:4022 and the formation cases) belongs to
+/// spawning.
 /// </summary>
 public sealed class GamePools
 {
@@ -130,4 +131,8 @@ public sealed class GamePools
 
     /// <summary>EnemyBullets/numEBullets, 100 (frmSuitShoot.cs:69); dead when !Alive (frmSuitShoot.cs:4634).</summary>
     public EntityPool<Bullet> EnemyBullets { get; } = new(MAXnumberOfEbullets, b => !b.Alive);
+
+    /// <summary>GAME_PowerUps/GAME_numPowerups, 4 (frmSuitShoot.cs:658-659, MaxNumPowerUps :656); dead when !Alive
+    /// (frmSuitShoot.cs:4863).</summary>
+    public EntityPool<PowerUp> PowerUps { get; } = new(MaxNumPowerUps, p => !p.Alive);
 }

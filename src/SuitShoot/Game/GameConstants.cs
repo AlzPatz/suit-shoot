@@ -142,6 +142,27 @@ public static class GameConstants
     public static readonly int ShipHitBoxWidth = (int)(ShipHitBoxFactor * 1.0 * ShipWidth); // frmSuitShoot.cs:1139 (27)
     public static readonly int ShipHitBoxHeight = (int)(ShipHitBoxFactor * 1.0 * ShipHeight); // frmSuitShoot.cs:1140 (29)
 
+    // ---- Bitmap sizes read by CollisionDetection (frmSuitShoot.cs:3266-3597) -----------------------------------------
+    // 2009 read these from the loaded bitmaps; the sizes are those of the pixel-exact conversions in assets/manifest.json.
+
+    // frmSuitShoot.cs:318-319, set at :997-998 from bmpSpades (loaded :991); manifest "PatsPokerPal.Bitmaps.Spades.bmp" →
+    // images/Suits_4x19x22.png frame 0, 19x22.
+    public const int EnemyWidth = 19; // frmSuitShoot.cs:318, :997
+    public const int EnemyHeight = 22; // frmSuitShoot.cs:319, :998
+
+    // frmSuitShoot.cs:988 bmpBulletBlue; manifest "PatsPokerPal.Bitmaps.BulletBlue.bmp" → images/Bullets_3x7x7.png frame 0, 7x7.
+    public const int BulletBlueWidth = 7; // frmSuitShoot.cs:988 (bmpBulletBlue.Width)
+    public const int BulletBlueHeight = 7; // frmSuitShoot.cs:988 (bmpBulletBlue.Height)
+
+    // frmSuitShoot.cs:1053 bmpStar; manifest "PatsPokerPal.Bitmaps.Star.bmp" → images/Star.png, 22x22.
+    public const int StarWidth = 22; // frmSuitShoot.cs:1053 (bmpStar.Width)
+    public const int StarHeight = 22; // frmSuitShoot.cs:1053 (bmpStar.Height)
+
+    // frmSuitShoot.cs:1011 bmpShipExplosion1; manifest "PatsPokerPal.Bitmaps.ShipExp1.bmp" → images/ShipExplosion_10x100x100.png
+    // frame 0, 100x100.
+    public const int ShipExplosionWidth = 100; // frmSuitShoot.cs:1011 (bmpShipExplosion1.Width)
+    public const int ShipExplosionHeight = 100; // frmSuitShoot.cs:1011 (bmpShipExplosion1.Height)
+
     // ---- Movement ----------------------------------------------------------------------------------------------------
 
     public const double PlayerXAcceleration = 1500; // frmSuitShoot.cs:322

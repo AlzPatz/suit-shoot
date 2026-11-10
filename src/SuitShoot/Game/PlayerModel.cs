@@ -15,9 +15,10 @@ namespace SuitShoot.Game;
 /// UpdateGame() (:2015 → :2953-2995).</para>
 /// <para>Time mapping (Q1): <c>frameTIME</c> → <see cref="StepTime.Seconds"/>; <c>timeamount</c> and
 /// <c>frameCurrentTime − frameLastTime</c> → <see cref="StepTime.Ms"/>.</para>
-/// <para>Left out here: explosion frames (:2173-2197), exhaust particles (:2962-2977), the SUPER WEAPON ACTIVE message
-/// (:1942-1948), GAME_Over/boolJustGameOver (:2145-2146) and the FlashingTextDisplay latches; P1e/P1f read
-/// <see cref="PlayerALIVE"/>, <see cref="boolIsSuperGun"/> and <see cref="Warnings"/>.</para>
+/// <para>Left out here: exhaust particles (:2962-2977) and the FlashingTextDisplay latches. GameModel (P1e) owns the
+/// explosion frames (:2173-2197), GAME_Over/boolJustGameOver (:2145-2146) and raises the SUPER WEAPON ACTIVE message
+/// (:1942-1948) from <see cref="SuperWeaponActiveDue"/>; the final-stage end (:3071-3073) calls <see cref="EndOfGame"/>.
+/// P1f reads <see cref="Warnings"/>.</para>
 /// </remarks>
 public sealed class PlayerModel
 {
@@ -65,6 +66,12 @@ public sealed class PlayerModel
     public int PlayerNumberSuperBoost { get; private set; } // frmSuitShoot.cs:657
     public bool boolIsSuperGun { get; private set; } // frmSuitShoot.cs:662
     public int TimeCountSuperGun { get; private set; } // frmSuitShoot.cs:664
+
+    /// <summary>
+    /// True when the last <see cref="Step"/> reached the SUPER WEAPON ACTIVE message point (frmSuitShoot.cs:1942): alive,
+    /// super gun on and still on after the timer check. The <c>!FlashingTextDisplay.boolIsSuperGun</c> latch is P1f's.
+    /// </summary>
+    public bool SuperWeaponActiveDue { get; private set; }
 
     /// <summary>The bullets fired during the last <see cref="Step"/> (cleared at the start of every step).</summary>
     public IReadOnlyList<ShotEvent> Shots => shots;
@@ -128,6 +135,7 @@ public sealed class PlayerModel
     {
         shots.Clear();
         warnings.Clear();
+        SuperWeaponActiveDue = false;
 
         // The MouseMove event ran in the DoEvents before this frame (frmSuitShoot.cs:2076): a direct set.
         if (input.MouseMoved) PlayerX = input.MouseX; // frmSuitShoot.cs:6763
@@ -148,6 +156,9 @@ public sealed class PlayerModel
                     //Reset Power Levek
                     playerPowerLevel = stageGunSelection[1, GAME_CurrentStage]; //This stages power level // frmSuitShoot.cs:1937
                 }
+
+                //Now if using super gun, write to screen! (the message itself is GameModel's SuperWeaponActive event)
+                if (boolIsSuperGun) SuperWeaponActiveDue = true; // frmSuitShoot.cs:1942 (PlayerALIVE is the enclosing branch)
             }
         }
 
@@ -509,6 +520,17 @@ public sealed class PlayerModel
         GAME_CurrentStage = stage;
         playerGunType = (GunType)stageGunSelection[0, GAME_CurrentStage]; // frmSuitShoot.cs:3166
         playerPowerLevel = stageGunSelection[1, GAME_CurrentStage]; // frmSuitShoot.cs:3167
+    }
+
+    /// <summary>
+    /// The last stage timed out (frmSuitShoot.cs:3071-3073, "Ensure guages reset!"): health, shield and alive go to zero.
+    /// GameModel sets GAME_Over/boolJustGameOver/boolCheckedTime around it (:3067, :3075-3076).
+    /// </summary>
+    public void EndOfGame()
+    {
+        PlayerHealth = 0; // frmSuitShoot.cs:3071
+        PlayerShield = 0; // frmSuitShoot.cs:3072
+        PlayerALIVE = false; // frmSuitShoot.cs:3073
     }
 
     /// <summary>A SUPERWEAPON power-up was picked up (frmSuitShoot.cs:3569-3573); the pickup message is P1f's.</summary>
