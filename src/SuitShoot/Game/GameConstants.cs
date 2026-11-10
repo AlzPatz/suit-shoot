@@ -6,7 +6,8 @@ namespace SuitShoot.Game;
 /// the 2009 form's Load (frmSuitShoot.cs:1136-1155) are computed here the same way.
 /// </summary>
 /// <remarks>
-/// Left out: FORMWIDTHADJUSTMENT / FORMHEIGHTADJUSTMENT (frmSuitShoot.cs:53-54, WinForms only), every WinForms/GDI object
+/// Left out: FORMWIDTHADJUSTMENT (frmSuitShoot.cs:53, WinForms only; FORMHEIGHTADJUSTMENT :54 is kept because the menu
+/// dust reads it at :3248), every WinForms/GDI object
 /// (SoundPlayer, Bitmap, Font, Brush, Graphics, the frame timer), the fonts (frmSuitShoot.cs:184-198, see GameFonts), the
 /// message brush colours (frmSuitShoot.cs:234-240) and the mutable runtime state. The title-screen Ape* values
 /// (frmSuitShoot.cs:732-739) belong to the title-screen ticket.
@@ -19,6 +20,7 @@ public static class GameConstants
     public const int GAMEHEIGHT = 450; // frmSuitShoot.cs:50
 
     public const int BOTTOMBARHEIGHT = 60; // frmSuitShoot.cs:52
+    public const int FORMHEIGHTADJUSTMENT = 26; // frmSuitShoot.cs:54 (read by ProcessDustBitsForMenus, :3248)
 
     public const int TOPBARHEIGHT = 60; // frmSuitShoot.cs:56
 

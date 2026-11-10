@@ -107,7 +107,7 @@ public class GameConstantsTests
     }
 
     [Fact]
-    public void FormAdjustments_AreLeftOut()
+    public void FormWidthAdjustment_IsLeftOut_FormHeightAdjustmentIsKeptForTheMenuDust()
     {
         var names = typeof(GameConstants)
             .GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
@@ -115,7 +115,9 @@ public class GameConstantsTests
             .ToList();
 
         Assert.DoesNotContain("FORMWIDTHADJUSTMENT", names);
-        Assert.DoesNotContain("FORMHEIGHTADJUSTMENT", names);
         Assert.Contains("GAMEWIDTH", names); // the reflection sees the class's constants at all
+
+        // frmSuitShoot.cs:54, read by ProcessDustBitsForMenus (:3248).
+        Assert.Equal(26, GameConstants.FORMHEIGHTADJUSTMENT);
     }
 }
