@@ -265,9 +265,9 @@ public sealed class SuitShootApp : IApplication, IAppControl
         _layoutStale = true;
         _capture.CreateResources(services);
 
-        // Default size: 2x (600x1020) when it fits the monitor's usable area, else the largest whole multiple of
-        // 300x510 that does, at least 1x; once, never in a check run. If the monitor can't be queried the window stays
-        // 300x510. Nothing is written to disk.
+        // Default size: 300:510 at the largest (possibly fractional) scale filling about 90% of the monitor's usable
+        // height after the title-bar allowance and fitting its width, at least 1x; once, never in a check run. If the
+        // monitor can't be queried the window stays 300x510. Nothing is written to disk.
         if (!_window.CheckMode && !_defaultSizeApplied)
         {
             _defaultSizeApplied = true;
@@ -280,9 +280,7 @@ public sealed class SuitShootApp : IApplication, IAppControl
                 (int)display.WindowResolutionHeight);
             if (bounds is { } b)
             {
-                var n = WindowLayout.DefaultScale(b.W, b.H);
-                var w = (int)CoordinateHelper.Width * n;
-                var h = (int)CoordinateHelper.Height * n;
+                var (w, h) = WindowLayout.DefaultWindowSize(b.W, b.H);
                 display.SetWindowResolution((uint)w, (uint)h);
                 // Under Wayland the compositor may ignore the position.
                 display.WindowPositionX = b.X + ((b.W - w) / 2);
@@ -298,8 +296,8 @@ public sealed class SuitShootApp : IApplication, IAppControl
     /// (300×510) in SDL window units (yak2d has no window-size API), so a corner drag can't shrink the window below 1×.
     /// SDL numbers windows from 1 and this app has one, so the first non-null window for ids 1..8 is used. Called only
     /// from <see cref="CreateResources"/>, after the window exists. Any failure (no window, exception) is silent: the
-    /// game then runs without a minimum. The default size is never below the minimum (DefaultScale is at least 1), so
-    /// it needs no clamp.
+    /// game then runs without a minimum. The default size is never below the minimum (DefaultWindowSize is at least
+    /// 300×510).
     /// </summary>
     private static unsafe void SetMinimumWindowSize()
     {

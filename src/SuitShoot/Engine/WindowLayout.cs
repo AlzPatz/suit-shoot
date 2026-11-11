@@ -15,10 +15,10 @@ public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int 
     public const int TitleBarAllowance = 64;
 
     /// <summary>
-    /// The largest default scale: the window opens at 2× (600×1020) when that fits, else the largest whole multiple
-    /// that does, at least 1×.
+    /// The share of the usable height (after <see cref="TitleBarAllowance"/>) the default window fills: about 90%, so
+    /// it opens near full-screen with a margin.
     /// </summary>
-    public const int DefaultScaleCap = 2;
+    public const double DefaultHeightFraction = 0.9;
 
     /// <summary>
     /// The smallest window width a drag can reach, in SDL window units: the game's own 300 px width (1×), so a corner
@@ -62,13 +62,26 @@ public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int 
     }
 
     /// <summary>
-    /// The default window scale: the largest whole multiple of 300×510 that fits a monitor's usable area, allowing
-    /// <see cref="TitleBarAllowance"/> for the title bar, capped at <see cref="DefaultScaleCap"/>; at least 1.
+    /// The default window scale, possibly fractional: the largest scale of 300×510 whose height is at most
+    /// <see cref="DefaultHeightFraction"/> of a monitor's usable height less <see cref="TitleBarAllowance"/>, and whose
+    /// width fits the usable width; at least 1. No upper cap.
     /// </summary>
-    public static int DefaultScale(int usableW, int usableH) =>
-        Math.Max(1, Math.Min(DefaultScaleCap, (int)Math.Floor(Math.Min(
+    public static double DefaultScale(int usableW, int usableH) =>
+        Math.Max(1.0, Math.Min(
             usableW / (double)GameWidth,
-            (usableH - TitleBarAllowance) / (double)GameHeight))));
+            DefaultHeightFraction * (usableH - TitleBarAllowance) / GameHeight));
+
+    /// <summary>
+    /// The default window size in SDL window units: 300:510 at <see cref="DefaultScale"/>, each side floored so it
+    /// never exceeds the scaled size; at least <see cref="MinWindowWidth"/>×<see cref="MinWindowHeight"/>.
+    /// </summary>
+    public static (int W, int H) DefaultWindowSize(int usableW, int usableH)
+    {
+        var s = DefaultScale(usableW, usableH);
+        return (
+            Math.Max(MinWindowWidth, (int)Math.Floor(GameWidth * s)),
+            Math.Max(MinWindowHeight, (int)Math.Floor(GameHeight * s)));
+    }
 
     /// <summary>
     /// The intersection of a display's usable area with its full bounds (both X, Y, W, H), or the display bounds when

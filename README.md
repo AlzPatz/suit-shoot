@@ -99,8 +99,10 @@ in `assets/fonts/licences/`.
   y-down coordinates as in 2009.
 - The picture is scaled "sharp bilinear": a nearest-pixel whole-number upscale, then a bilinear fit into a centred
   viewport with black bars.
-- The window opens at 2× (600×1020) when that fits the monitor's usable area (leaving 64 px for the title bar),
-  otherwise at the largest whole multiple that fits, at least 1×.
+- The window opens near full-screen: at the largest scale, fractional allowed and with no upper cap, whose height
+  is about 90% of the monitor's usable height after 64 px for the title bar and whose width (300:510) fits the usable
+  width; at least 1× (300×510). For example, a 1920×1080 usable area gives 537×914. The whole-number upscale step
+  stays at the floor of that scale.
 - The window is resizable, with a minimum size of 300×510.
 - F11 or Alt+Enter toggles borderless fullscreen; Esc leaves it. Nothing is remembered between runs.
 

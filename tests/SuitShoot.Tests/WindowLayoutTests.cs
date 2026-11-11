@@ -104,29 +104,60 @@ public class WindowLayoutTests
     }
 
     [Theory]
-    // 600x1020 plus the 64 px title allowance fits exactly: 2x.
-    [InlineData(600, 1084, 2)]
-    // One pixel short in height: 1x.
-    [InlineData(600, 1083, 1)]
-    // One pixel short in width: 1x.
-    [InlineData(599, 5000, 1)]
-    // A 1080p monitor: 1016 / 510 < 2, so 1x.
-    [InlineData(1920, 1080, 1)]
-    // A 1440p monitor: 2x.
-    [InlineData(2560, 1440, 2)]
-    // A 4K monitor would fit 4x; the default is capped at 2x.
-    [InlineData(3840, 2160, 2)]
-    [InlineData(0, 0, 1)]
-    [InlineData(299, 5000, 1)]
-    public void DefaultScale_TwoWhenItFits_ElseLargestThatFits_AtLeastOne(int usableW, int usableH, int expected)
+    // 0.9 * (1080 - 64) = 914.4 high; width 914.4 * 300 / 510 = 537.88. Both floored.
+    [InlineData(1920, 1080, 537, 914)]
+    // 0.9 * (1440 - 64) = 1238.4 high; 728.47 wide.
+    [InlineData(2560, 1440, 728, 1238)]
+    // 4K: 0.9 * 2096 = 1886.4 high, no 2x cap any more.
+    [InlineData(3840, 2160, 1109, 1886)]
+    // Width-limited: a 600-wide area gives exactly 2x (600x1020) even though the height would allow more.
+    [InlineData(600, 5000, 600, 1020)]
+    // Too small for anything above 1x: the 300x510 minimum.
+    [InlineData(0, 0, 300, 510)]
+    [InlineData(299, 5000, 300, 510)]
+    public void DefaultWindowSize_NinetyPercentOfUsableHeight_WidthFollowsAspect_AtLeastOne(
+        int usableW, int usableH, int expectedW, int expectedH)
     {
-        Assert.Equal(expected, WindowLayout.DefaultScale(usableW, usableH));
+        Assert.Equal((expectedW, expectedH), WindowLayout.DefaultWindowSize(usableW, usableH));
+    }
+
+    [Theory]
+    // The operator's 2880x1800 panel at 166% (play-test 2026-11-11), usable 2880x1750: it opened at 600x1020.
+    [InlineData(2880, 1750)]
+    // A 1728x1048 usable area.
+    [InlineData(1728, 1048)]
+    public void DefaultWindowSize_HeightIsAtLeast85PercentOfUsableAfterTitleBar(int usableW, int usableH)
+    {
+        var (w, h) = WindowLayout.DefaultWindowSize(usableW, usableH);
+        Assert.True(h >= 0.85 * (usableH - WindowLayout.TitleBarAllowance), $"height {h}");
+        Assert.True(w <= usableW && h <= usableH, $"{w}x{h} exceeds {usableW}x{usableH}");
+    }
+
+    [Theory]
+    // Wide-short: height-limited. 0.9 * (700 - 64) = 572.4 high, 336 wide.
+    [InlineData(3840, 700, 336, 572)]
+    // Tall-narrow: width-limited. 450 / 300 = 1.5x (exact in binary), 450x765.
+    [InlineData(450, 3000, 450, 765)]
+    public void DefaultWindowSize_NeverExceedsUsableArea(int usableW, int usableH, int expectedW, int expectedH)
+    {
+        var (w, h) = WindowLayout.DefaultWindowSize(usableW, usableH);
+        Assert.Equal((expectedW, expectedH), (w, h));
+        Assert.True(w <= usableW, $"width {w} > {usableW}");
+        Assert.True(h + WindowLayout.TitleBarAllowance <= usableH, $"height {h} + title bar > {usableH}");
     }
 
     [Fact]
-    public void DefaultScaleCap_IsTwo()
+    public void DefaultScale_UsableOf300x510_IsOne()
     {
-        Assert.Equal(2, WindowLayout.DefaultScaleCap);
+        Assert.Equal(1.0, WindowLayout.DefaultScale(300, 510));
+        Assert.Equal((300, 510), WindowLayout.DefaultWindowSize(300, 510));
+    }
+
+    [Fact]
+    public void DefaultScale_IsFractional()
+    {
+        // 0.9 * (1080 - 64) / 510 = 1.7929...
+        Assert.Equal(0.9 * 1016 / 510, WindowLayout.DefaultScale(1920, 1080), 9);
     }
 
     [Theory]
@@ -150,10 +181,12 @@ public class WindowLayoutTests
         // A usable area spanning a 1080p monitor and a taller one below it; the window is on the 1080p one.
         var clamped = WindowLayout.ClampToDisplay((0, 0, 1920, 2160), (0, 0, 1920, 1080));
         Assert.Equal((0, 0, 1920, 1080), clamped);
-        Assert.Equal(1, WindowLayout.DefaultScale(clamped.W, clamped.H));
+        var (_, h) = WindowLayout.DefaultWindowSize(clamped.W, clamped.H);
+        Assert.Equal(914, h);
+        Assert.True(h + WindowLayout.TitleBarAllowance <= 1080);
 
-        // Unclamped, the union would give 2x: a 1020-high window plus its title bar on a 1080-high monitor.
-        Assert.Equal(2, WindowLayout.DefaultScale(1920, 2160));
+        // Unclamped, the union would give a 1886-high window on a 1080-high monitor.
+        Assert.Equal(1886, WindowLayout.DefaultWindowSize(1920, 2160).H);
     }
 
     [Fact]
@@ -175,8 +208,8 @@ public class WindowLayoutTests
     [InlineData(3840, 2160)]
     public void DefaultSize_NeverBelowMinimum(int usableW, int usableH)
     {
-        var n = WindowLayout.DefaultScale(usableW, usableH);
-        Assert.True(300 * n >= WindowLayout.MinWindowWidth);
-        Assert.True(510 * n >= WindowLayout.MinWindowHeight);
+        var (w, h) = WindowLayout.DefaultWindowSize(usableW, usableH);
+        Assert.True(w >= WindowLayout.MinWindowWidth);
+        Assert.True(h >= WindowLayout.MinWindowHeight);
     }
 }
