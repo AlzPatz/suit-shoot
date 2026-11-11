@@ -137,7 +137,8 @@ public sealed class SuitShootApp : IApplication, IAppControl
     /// a constant; playbook gotcha 4); <see cref="StepInput"/> latches the edges between steps. The real mouse is
     /// mapped from window pixels to game pixels through the letterbox (<see cref="WindowLayout.WindowToGame"/>); a
     /// pointer in a black bar is "not over the window" (not clamped), so a click there is ignored like a click outside
-    /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Up = thrust (:6246-6248), Space = fire (:6354),
+    /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Left Ctrl = thrust (2009's Up, :6246-6248; moved by
+    /// decision 2026-11-11), Up = the menu's selection (:6246-6270), Space = fire (:6354),
     /// A = super gun (:6355), the P press that toggles pause (:6610), the Q press that skips the title (:6618), the
     /// menu's Down (:6273) and Enter (:6300), Escape (:6219, :6358), Backspace (:6381) and the typed characters
     /// (<see cref="TypedCharacters"/>, KeyPress :6604): the high-score name (:6644) and, with SUITSHOOT_DEBUG=1, the
@@ -163,7 +164,9 @@ public sealed class SuitShootApp : IApplication, IAppControl
             EnterPressed: input.WasKeyPressedThisFrame(KeyCode.Enter),
             EscapePressed: input.WasKeyPressedThisFrame(KeyCode.Escape),
             BackspacePressed: input.WasKeyPressedThisFrame(KeyCode.BackSpace),
-            Typed: TypedCharacters(input));
+            Typed: TypedCharacters(input),
+            ThrustPressed: input.WasKeyPressedThisFrame(KeyCode.ControlLeft),
+            ThrustHeld: input.IsKeyCurrentlyPressed(KeyCode.ControlLeft));
         return new FrameInput(
             LeftPressed: input.WasMousePressedThisFrame(MouseButton.Left),
             LeftReleased: input.WasMouseReleasedThisFrame(MouseButton.Left),

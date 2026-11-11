@@ -298,15 +298,15 @@ public sealed class GameScreen : IScreen<GameStep>
     }
 
     /// <summary>
-    /// A step's latched input as the 2009 button booleans: arrows, Up, Space and A (frmSuitShoot.cs:6244-6248,
-    /// :6354-6355); the left button fires and the right thrusts while held (:6784-6787); a MouseMove (:6761-6763)
+    /// A step's latched input as the 2009 button booleans: arrows, Space and A (frmSuitShoot.cs:6244-6245,
+    /// :6354-6355); THRUST from Left Ctrl, not Up (2009's Up, :6246-6248; decision 2026-11-11); the left button fires and the right thrusts while held (:6784-6787); a MouseMove (:6761-6763)
     /// is a change of the over-window position since the last step (<paramref name="previousMouse"/>, null before the
     /// first step).
     /// </summary>
     public static InputState ToInputState(StepInputState s, Vector2? previousMouse) => new(
         Left: s.Keys.Left,
         Right: s.Keys.Right,
-        Thrust: s.Keys.Up,
+        Thrust: s.Keys.Thrust,
         Fire: s.Keys.Space,
         SuperGun: s.Keys.A,
         MouseLeft: s.LeftHeld || s.LeftPressed,

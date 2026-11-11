@@ -316,7 +316,7 @@ public sealed class MenuScreen : IScreen<GameStep>
             }
         }
 
-        if (keys.UpPressed) // frmSuitShoot.cs:6246 (THRUST = true (:6248) is the game's)
+        if (keys.UpPressed) // frmSuitShoot.cs:6246 (THRUST, :6248, is the game's and comes from Left Ctrl, decision 2026-11-11)
         {
             numOptionSelected--; // frmSuitShoot.cs:6251
             if (numOptionSelected < 0) // frmSuitShoot.cs:6252

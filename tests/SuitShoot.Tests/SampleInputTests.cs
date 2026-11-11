@@ -149,18 +149,58 @@ public class SampleInputTests
     }
 
     [Fact]
-    public void RightUpAndA_AreRightThrustSuperGun()
+    public void RightLeftCtrlAndA_AreRightThrustSuperGun()
     {
         var (input, fake) = FakeInput.Create();
         fake.KeysHeld.Add(KeyCode.Right);
-        fake.KeysHeld.Add(KeyCode.Up);
+        fake.KeysHeld.Add(KeyCode.ControlLeft);
         fake.KeysPressed.Add(KeyCode.A);
 
         var game = GameScreen.ToInputState(OneStep(input, Identity), null);
         Assert.True(game.Right); // frmSuitShoot.cs:6244
-        Assert.True(game.Thrust); // frmSuitShoot.cs:6246-6248
+        Assert.True(game.Thrust); // 2009's Up (frmSuitShoot.cs:6246-6248), Left Ctrl by decision 2026-11-11
         Assert.True(game.Thrusting);
         Assert.True(game.SuperGun); // frmSuitShoot.cs:6355
+    }
+
+    [Fact]
+    public void UpHeld_IsNotThrust_LeftCtrl_IsNotUpOrAnyKey()
+    {
+        var (input, fake) = FakeInput.Create();
+        fake.KeysPressed.Add(KeyCode.Up);
+        fake.KeysHeld.Add(KeyCode.Up);
+        var up = OneStep(input, Identity);
+        Assert.True(up.Keys.UpPressed); // the menu still gets Up (frmSuitShoot.cs:6246)
+        Assert.False(up.Keys.Thrust);
+        var upGame = GameScreen.ToInputState(up, null);
+        Assert.False(upGame.Thrust);
+        Assert.False(upGame.Thrusting);
+
+        fake.KeysPressed.Clear();
+        fake.KeysHeld.Clear();
+        fake.KeysPressed.Add(KeyCode.ControlLeft);
+        fake.KeysHeld.Add(KeyCode.ControlLeft);
+        var ctrl = OneStep(input, Identity).Keys;
+        Assert.Equal(new KeyboardState() with { Thrust = true }, ctrl); // not Up, not any key, no typed character
+    }
+
+    [Fact]
+    public void LeftCtrlReleased_ThrustOffOnThatStep()
+    {
+        var (input, fake) = FakeInput.Create();
+        var latch = new StepInput();
+        fake.KeysPressed.Add(KeyCode.ControlLeft);
+        fake.KeysHeld.Add(KeyCode.ControlLeft);
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        Assert.True(GameScreen.ToInputState(latch.Consume(1), null).Thrust); // key-down: on that step
+
+        fake.KeysPressed.Clear();
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        Assert.True(GameScreen.ToInputState(latch.Consume(2), null).Thrust); // held
+
+        fake.KeysHeld.Clear();
+        latch.Frame(SuitShootApp.SampleInput(input, Identity));
+        Assert.False(GameScreen.ToInputState(latch.Consume(3), null).Thrusting); // key-up: off on that step
     }
 
     /// <summary>
@@ -492,6 +532,93 @@ public class SampleInputTests
     }
 
     [Fact]
+    public void Menu_UpMovesTheSelection_LeftCtrlDoesNot()
+    {
+        var table = Path.Combine(HighScoreTableTests.TempFolder(), "HScore.ppp");
+        File.Copy(HighScoreTableTests.SamplePath, table);
+        var rnd = new Game.FastRandom(7);
+        var menu = new MenuScreen(rnd, new Game.EffectsModel(rnd), Music(), () => throw new InvalidOperationException("toGame"),
+            _ => throw new InvalidOperationException("changeTo"), new NoQuit(), table);
+        menu.Enter();
+        var path = new RealPath(menu);
+        path.StepUntil(() => !menu.BoolMainMenuNeedsOptionsAnimation); // :2430
+        path.Press(KeyCode.Down);
+        Assert.Equal(1, menu.NumOptionSelected);
+
+        path.Press(KeyCode.ControlLeft); // thrust only (decision 2026-11-11): no menu move
+        Assert.Equal(1, menu.NumOptionSelected);
+        Assert.Equal(MenuScreen.menuMAIN, menu.NumCurrentMenu);
+
+        path.Press(KeyCode.Up); // frmSuitShoot.cs:6246-6251
+        Assert.Equal(0, menu.NumOptionSelected);
+    }
+
+    /// <summary>Steps a fresh no-spawn game <paramref name="steps"/> times; returns (PlayerYSpeed, PlayerY) after each.</summary>
+    private static List<(double Speed, double Y)> PlayerTrack(int steps, Action<FakeInput> hold)
+    {
+        var game = MakeGame(Path.Combine(Path.GetTempPath(), "suitshoot-unused-" + Guid.NewGuid().ToString("N"), "HScore.ppp"));
+        var path = new RealPath(game);
+        var track = new List<(double Speed, double Y)>();
+        hold(path.Keys.Fake);
+        foreach (var k in path.Keys.Fake.KeysHeld) path.Keys.Fake.KeysPressed.Add(k); // the key-down frame
+        for (var n = 0; n < steps; n++)
+        {
+            path.Step();
+            path.Keys.Fake.KeysPressed.Clear();
+            track.Add((game.Game.Player.PlayerYSpeed, game.Game.Player.PlayerY));
+        }
+        return track;
+    }
+
+    /// <summary>
+    /// Left Ctrl held thrusts step for step as Up did before decision 2026-11-11. The reference is the old Up's
+    /// numbers: the old path gave <c>InputState.Thrust</c> = true, and the game reads only <c>Thrusting</c>
+    /// (Thrust || MouseRight), so a right-button twin from the same seed is that path; its speed is also checked
+    /// against :6562-6564.
+    /// </summary>
+    [Fact]
+    public void Game_LeftCtrlHeld_ThrustsStepForStepAsTheOldUp_UpHeldDoesNot()
+    {
+        const int N = 60;
+        var ctrl = PlayerTrack(N, f => f.KeysHeld.Add(KeyCode.ControlLeft));
+        var oldThrust = PlayerTrack(N, f => f.RightHeld = true);
+        var up = PlayerTrack(N, f => f.KeysHeld.Add(KeyCode.Up));
+        var none = PlayerTrack(N, _ => { });
+
+        double ys = 0;
+        for (var n = 0; n < N; n++)
+        {
+            ys += Game.GameConstants.YAcc * StepTime.Seconds; // frmSuitShoot.cs:6562
+            if (ys > Game.GameConstants.MaxYSpeed) ys = Game.GameConstants.MaxYSpeed; // :6564
+            Assert.Equal(oldThrust[n], ctrl[n]);
+            Assert.Equal(ys, ctrl[n].Speed);
+            Assert.Equal(none[n], up[n]); // Up: the no-thrust path (:6578-6581)
+            Assert.Equal(0.0, up[n].Speed);
+        }
+        Assert.True(ctrl[N - 1].Speed > 0);
+    }
+
+    [Fact]
+    public void Game_LeftCtrlReleased_SpeedFollowsTheNoThrustPathOnThatStep()
+    {
+        var game = MakeGame(Path.Combine(Path.GetTempPath(), "suitshoot-unused-" + Guid.NewGuid().ToString("N"), "HScore.ppp"));
+        var path = new RealPath(game);
+        path.Keys.Fake.KeysPressed.Add(KeyCode.ControlLeft);
+        path.Keys.Fake.KeysHeld.Add(KeyCode.ControlLeft);
+        path.Step();
+        path.Keys.Fake.KeysPressed.Clear();
+        for (var n = 0; n < 9; n++) path.Step();
+        var held = game.Game.Player.PlayerYSpeed;
+        Assert.True(held > 0);
+
+        path.Keys.Fake.KeysHeld.Clear();
+        path.Step();
+        var expected = held - Game.GameConstants.YAcc * StepTime.Seconds; // frmSuitShoot.cs:6578
+        if (expected < 0) expected = 0; // :6581
+        Assert.Equal(expected, game.Game.Player.PlayerYSpeed);
+    }
+
+    [Fact]
     public void Game_SpaceHeld_FiresAPlayerBullet()
     {
         var game = MakeGame(Path.Combine(Path.GetTempPath(), "suitshoot-unused-" + Guid.NewGuid().ToString("N"), "HScore.ppp"));
@@ -525,5 +652,25 @@ public class SampleInputTests
 
         path.Press(KeyCode.A); // frmSuitShoot.cs:6604, :6644
         Assert.Equal("a", game.HighscoreNAME);
+    }
+
+    [Fact]
+    public void NameEntry_LeftCtrl_AddsNoCharacter()
+    {
+        var table = Path.Combine(HighScoreTableTests.TempFolder(), "HScore.ppp");
+        File.Copy(HighScoreTableTests.SamplePath, table);
+        var game = MakeGame(table);
+        var path = new RealPath(game);
+        path.Step();
+
+        game.Game.PlayerScore = 130000;
+        game.Game.Player.EndOfGame();
+        path.StepUntil(() => game.BoolFinishedGratingOpenAnitmation);
+        Assert.True(game.BoolHaveHighScore);
+
+        path.Press(KeyCode.ControlLeft); // thrust only (decision 2026-11-11)
+        Assert.Equal("", game.HighscoreNAME);
+        path.Press(KeyCode.B);
+        Assert.Equal("b", game.HighscoreNAME);
     }
 }

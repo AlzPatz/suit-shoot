@@ -15,7 +15,8 @@ namespace SuitShoot.Game;
 /// </remarks>
 /// <param name="Left">LEFT (frmSuitShoot.cs:380, :6245).</param>
 /// <param name="Right">RIGHT (frmSuitShoot.cs:381, :6244).</param>
-/// <param name="Thrust">THRUST from the Up key (frmSuitShoot.cs:382, :6246-6248).</param>
+/// <param name="Thrust">THRUST from the Left Ctrl key (frmSuitShoot.cs:382; 2009 used Up, :6246-6248; moved to Left Ctrl
+/// by decision 2026-11-11).</param>
 /// <param name="Fire">FIRE from the Space key (frmSuitShoot.cs:383, :6354).</param>
 /// <param name="SuperGun">SUPERGUN from the A key (frmSuitShoot.cs:384, :6355).</param>
 /// <param name="MouseLeft">Left mouse button held: fires (frmSuitShoot.cs:6784, :6792).</param>
@@ -36,6 +37,6 @@ public readonly record struct InputState(
     /// <summary>The 2009 FIRE boolean: Space (frmSuitShoot.cs:6354) or the left mouse button (frmSuitShoot.cs:6784).</summary>
     public bool Firing => Fire || MouseLeft;
 
-    /// <summary>The 2009 THRUST boolean: Up (frmSuitShoot.cs:6246-6248) or the right mouse button (frmSuitShoot.cs:6785-6787).</summary>
+    /// <summary>The 2009 THRUST boolean: Left Ctrl (2009's Up, frmSuitShoot.cs:6246-6248) or the right mouse button (frmSuitShoot.cs:6785-6787).</summary>
     public bool Thrusting => Thrust || MouseRight;
 }

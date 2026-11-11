@@ -5,10 +5,13 @@ namespace SuitShoot.Engine;
 
 /// <summary>
 /// One engine frame's game keys: this frame's pressed edges and the held flags of Left/Right (frmSuitShoot.cs:6244-6245),
-/// Up (thrust, :6246-6248), Space (fire, :6354) and A (super gun, :6355), the pressed edge of P (pause, :6610) and the
+/// Up (the menu, :6246), Space (fire, :6354) and A (super gun, :6355), the pressed edge of P (pause, :6610) and the
 /// pressed edge of Q (skip the title, :6618), and the menu's pressed edges of Down (:6273), Enter (:6300) and any key at
 /// all (the KeyDown of any key, :6238); the game-over pressed edges of Escape (:6219, :6358) and Backspace (:6381), and
 /// the characters typed this frame (the KeyPress of name entry, :6604, :6637-6653), null when none.
+/// <see cref="ThrustPressed"/>/<see cref="ThrustHeld"/> are Left Ctrl: thrust (2009's Up, :6246-6248, :6373; moved to
+/// Left Ctrl by decision 2026-11-11 for keyboards that ghost Up + Space + Left). Left Ctrl is thrust only: it is not
+/// Up, not a typed character and not part of AnyPressed.
 /// </summary>
 public readonly record struct KeyboardFrame(
     bool LeftPressed,
@@ -28,7 +31,9 @@ public readonly record struct KeyboardFrame(
     bool AnyPressed = false,
     bool EscapePressed = false,
     bool BackspacePressed = false,
-    string? Typed = null);
+    string? Typed = null,
+    bool ThrustPressed = false,
+    bool ThrustHeld = false);
 
 /// <summary>
 /// The game keys one step sees: each of Left/Right/Up/Space/A is "held now, or pressed since the last step" (a tap
@@ -37,12 +42,13 @@ public readonly record struct KeyboardFrame(
 /// <see cref="UpPressed"/> (:6246), <see cref="DownPressed"/> (:6273), <see cref="EnterPressed"/> (:6300) and
 /// <see cref="AnyPressed"/> (any key went down, :6238); the game-over edges <see cref="EscapePressed"/> (:6219, :6358)
 /// and <see cref="BackspacePressed"/> (:6381); each edge lives for exactly one step. <see cref="Typed"/> is every
-/// character typed since the last step, in order (name entry, :6637-6653), null when none.
+/// character typed since the last step, in order (name entry, :6637-6653), null when none. <see cref="Thrust"/> is
+/// Left Ctrl held or pressed since the last step: the game's THRUST (2009's Up, :6246-6248; decision 2026-11-11).
 /// </summary>
 public readonly record struct KeyboardState(
     bool Left, bool Right, bool Up, bool Space, bool A, bool PausePressed, bool QPressed = false,
     bool UpPressed = false, bool DownPressed = false, bool EnterPressed = false, bool AnyPressed = false,
-    bool EscapePressed = false, bool BackspacePressed = false, string? Typed = null);
+    bool EscapePressed = false, bool BackspacePressed = false, string? Typed = null, bool Thrust = false);
 
 /// <summary>
 /// What one engine frame reports for the mouse: this frame's edges, the held state, the position in game pixels (the
@@ -101,6 +107,7 @@ public sealed class StepInput
     private bool _keyLeftPressed;
     private bool _keyRightPressed;
     private bool _keyUpPressed;
+    private bool _keyThrustPressed; // Left Ctrl (decision 2026-11-11; 2009's Up, :6246-6248)
     private bool _keySpacePressed;
     private bool _keyAPressed;
     private bool _keyPPressed;
@@ -114,6 +121,7 @@ public sealed class StepInput
     private bool _keyLeftHeld;
     private bool _keyRightHeld;
     private bool _keyUpHeld;
+    private bool _keyThrustHeld;
     private bool _keySpaceHeld;
     private bool _keyAHeld;
 
@@ -170,6 +178,7 @@ public sealed class StepInput
         _keyLeftPressed |= k.LeftPressed;
         _keyRightPressed |= k.RightPressed;
         _keyUpPressed |= k.UpPressed;
+        _keyThrustPressed |= k.ThrustPressed;
         _keySpacePressed |= k.SpacePressed;
         _keyAPressed |= k.APressed;
         _keyPPressed |= k.PPressed;
@@ -183,6 +192,7 @@ public sealed class StepInput
         _keyLeftHeld = k.LeftHeld;
         _keyRightHeld = k.RightHeld;
         _keyUpHeld = k.UpHeld;
+        _keyThrustHeld = k.ThrustHeld;
         _keySpaceHeld = k.SpaceHeld;
         _keyAHeld = k.AHeld;
     }
@@ -211,7 +221,9 @@ public sealed class StepInput
                 || _keyEscapePressed || _keyBackspacePressed || _typed.Length > 0,
             EscapePressed: _keyEscapePressed,
             BackspacePressed: _keyBackspacePressed,
-            Typed: _typed.Length > 0 ? _typed.ToString() : null);
+            Typed: _typed.Length > 0 ? _typed.ToString() : null,
+            // Left Ctrl is not in AnyPressed: the port's any-key is the named keys and typed characters, as before.
+            Thrust: _keyThrustPressed || _keyThrustHeld);
         var state = new StepInputState(
             _leftPressed, _leftReleased, _leftHeld, _rightPressed, _rightReleased, _rightHeld, _mouse, _overWindow, keys);
         _leftPressed = false;
@@ -221,6 +233,7 @@ public sealed class StepInput
         _keyLeftPressed = false;
         _keyRightPressed = false;
         _keyUpPressed = false;
+        _keyThrustPressed = false;
         _keySpacePressed = false;
         _keyAPressed = false;
         _keyPPressed = false;

@@ -6,7 +6,7 @@ high-score table → retry or back to the title.
 
 ## Controls
 
-Keyboard and mouse, as in 2009:
+Keyboard and mouse, as in 2009, except that thrust is Left Ctrl (see "Porting notes"):
 
 | Where | Input | Effect | 2009 line |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Keyboard and mouse, as in 2009:
 | Menu | Enter | Confirm the choice | `frmSuitShoot.cs:6300` |
 | Menu | any key | Leaves the high-score view and the instruction screen | `frmSuitShoot.cs:6238-6241` |
 | Play | Left / Right | Steer the ship | `frmSuitShoot.cs:6244-6245` |
-| Play | Up | Thrust | `frmSuitShoot.cs:6246-6248` |
+| Play | Left Ctrl | Thrust (2009 used Up; Up does nothing in play) | `frmSuitShoot.cs:6246-6248`, `:6373` |
 | Play | Space | Fire | `frmSuitShoot.cs:6354` |
 | Play | `A` | Fire the super gun | `frmSuitShoot.cs:6355` |
 | Play | mouse move | The ship follows the mouse X | `frmSuitShoot.cs:6761-6780` |
@@ -170,6 +170,10 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
   validation code then divided by zero), and Backspace at a full 9-character name removed two characters.
 - Esc in play destroys every suit, as in 2009, only with `SUITSHOOT_DEBUG=1` (decision O1); in borderless fullscreen
   Esc leaves fullscreen whatever the flag.
+- **Deviation: thrust moved from Up to Left Ctrl** for keyboards that ghost Up + Space + Left (decision 2026-11-11).
+  Left Ctrl thrusts while held, as Up did in 2009 (`frmSuitShoot.cs:6246-6248`, `:6373`); Up only moves the menu
+  selection. Left Ctrl does nothing outside play: it does not move the menu selection, type a name character or count
+  as the menu's "any key".
 - 2009 quirk, kept: a score that would only take 10th place does not make the table (the position must be below 10).
 - **Deviation: the engine exhaust is clearly longer under thrust.** `tailextensionscalefactor` in
   `src/SuitShoot/Game/ExhaustParticle.cs` is raised from 2009's 0.00055 (`frmSuitShoot.cs:7677`) to 0.0015. At full
