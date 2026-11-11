@@ -17,7 +17,7 @@ public class ProjectFilesTests
 
     private static readonly string[] AppPins =
     [
-        "<PackageReference Include=\"Yak2D\" Version=\"1.2.3\" />",
+        "<PackageReference Include=\"Yak2D\" Version=\"1.2.4\" />",
         "<PackageReference Include=\"JAJ.Packages.MiniAudioEx\" Version=\"3.3.0\" />",
         "<PackageReference Include=\"Silk.NET.SDL\" Version=\"2.23.0\" />",
     ];
