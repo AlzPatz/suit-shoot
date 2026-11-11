@@ -611,7 +611,7 @@ public sealed class GameScreen : IScreen<GameStep>
     }
 
     /// <summary>
-    /// The game-over parts of frmSuitShoot_KeyDown (:6215-6234, :6358-6364), then KeyPress (name entry :6637-6653 and
+    /// The game-over parts of frmSuitShoot_KeyDown (:6215-6234; the Esc test key :6356-6364 only under O1's flag), then KeyPress (name entry :6637-6653 and
     /// the debug keys, <see cref="KeyPress"/>) and KeyUp (:6379-6402), on the step's latched keys. Typed characters come from key-down mapping (README "Porting notes"),
     /// so no control character is ever typed: 2009's removal of the '\b', '\r' and ' ' its KeyPress had appended
     /// (:6385, :6393, :6400) has nothing to remove here, and Backspace removes one character.
@@ -643,8 +643,8 @@ public sealed class GameScreen : IScreen<GameStep>
             }
         }
 
-        //Test (Esc kills every suit, in play too, as 2009)
-        if (keys.EscapePressed) // frmSuitShoot.cs:6358
+        //Test (Esc kills every suit, in play too, as 2009); O1: only with SUITSHOOT_DEBUG=1 (frmSuitShoot.cs:6356-6364)
+        if (keys.EscapePressed && debug.Enabled) // frmSuitShoot.cs:6358
         {
             for (int i = 0; i < game.Pools.Enemies.Count; i++) // frmSuitShoot.cs:6360
             {

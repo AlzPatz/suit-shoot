@@ -87,8 +87,9 @@ public class GameOverTests
         /// <summary>The number of the next step.</summary>
         public int N { get; private set; }
 
-        public Rig(bool managed = false)
+        public Rig(bool managed = false, DebugSettings? debug = null)
         {
+            var debugSettings = debug ?? DebugSettings.Off;
             TableFile = Path.Combine(HighScoreTableTests.TempFolder(), "HScore.ppp");
             File.Copy(HighScoreTableTests.SamplePath, TableFile);
             TableBytesBefore = File.ReadAllBytes(TableFile);
@@ -115,7 +116,7 @@ public class GameOverTests
             }
 
             GameScreen Make() => new GameScreen(
-                new GameModel(rnd, NoSpawn()), new EffectsModel(rnd), Fonts, music, DebugSettings.Off,
+                new GameModel(rnd, NoSpawn()), new EffectsModel(rnd), Fonts, music, debugSettings,
                 MakeTitle, MakeGame, ChangeTo, TableFile);
 
             IScreen<GameStep> MakeGame()
@@ -405,11 +406,13 @@ public class GameOverTests
     }
 
     [Theory]
-    [InlineData(true, false)] // Escape (:6219)
-    [InlineData(false, true)] // Q (:6219)
-    public void QualifyingScore_EscOrQAtTheTable_AfterTheFadeANewTitleScreenIsCurrent(bool escape, bool q)
+    [InlineData(true, false, false)] // Escape (:6219)
+    [InlineData(false, true, false)] // Q (:6219)
+    [InlineData(true, false, true)] // Escape (:6219) with SUITSHOOT_DEBUG=1: the :6356-6364 test key doesn't change the quit
+    [InlineData(false, true, true)] // Q (:6219) with SUITSHOOT_DEBUG=1
+    public void QualifyingScore_EscOrQAtTheTable_AfterTheFadeANewTitleScreenIsCurrent(bool escape, bool q, bool debug)
     {
-        var rig = new Rig(managed: true);
+        var rig = new Rig(managed: true, debug: debug ? new DebugSettings { Enabled = true } : DebugSettings.Off);
         EnterAbdToTable(rig);
         Assert.Empty(rig.Changes);
 
@@ -519,24 +522,59 @@ public class GameOverTests
         Assert.IsType<TitleScreen>(Assert.Single(rig.Changes).Screen);
     }
 
-    // ---- Esc in play (:6358-6364) ----------------------------------------------------------------------------------
+    // ---- Esc in play (:6356-6364, a 2009 test key: O1, only with SUITSHOOT_DEBUG=1) ----------------------------------
 
-    [Fact]
-    public void Escape_InPlay_KillsEverySuit()
+    private static (NastySuit A, NastySuit B) TwoSuits(Rig rig)
     {
-        var rig = new Rig();
         var stage0 = NoSpawn()[0];
         var a = new NastySuit(DIAMONDS, 100, 100, 0, 0, stage0, false, new FastRandom(3));
         var b = new NastySuit(DIAMONDS, 200, 100, 0, 0, stage0, false, new FastRandom(4));
         Assert.True(rig.Screen.Game.Pools.Enemies.Add(a));
         Assert.True(rig.Screen.Game.Pools.Enemies.Add(b));
-        Assert.True(a.ISALIVE && b.ISALIVE);
+        return (a, b);
+    }
+
+    [Fact]
+    public void Escape_InPlay_FlagOff_LeavesEverySuitAsItWas()
+    {
+        var rig = new Rig(); // DebugSettings.Off
+        var (a, b) = TwoSuits(rig);
+        var before = new[] { (a.ISALIVE, a.JUSTDIE), (b.ISALIVE, b.JUSTDIE) };
+        Assert.All(before, s => Assert.Equal((true, false), s));
 
         rig.Step(Key(escape: true));
 
+        var after = new[] { (a.ISALIVE, a.JUSTDIE), (b.ISALIVE, b.JUSTDIE) };
+        Assert.Equal(before, after);
+        Assert.False(rig.Screen.Game.GAME_Over);
+        Assert.Empty(rig.Changes);
+    }
+
+    [Fact]
+    public void Escape_InPlay_FlagOn_KillsEverySuit()
+    {
+        var rig = new Rig(debug: new DebugSettings { Enabled = true });
+        var (a, b) = TwoSuits(rig);
+        Assert.True(a.ISALIVE && b.ISALIVE);
+        Assert.False(a.JUSTDIE || b.JUSTDIE);
+
+        // In play: the same step's CalculateAI (:6970-6975) consumes JUSTDIE (frameNumber = 1, JustDie = false), so
+        // what is left after the step is ISALIVE false (with the flag off it stays true, test above).
+        rig.Step(Key(escape: true));
         Assert.False(a.ISALIVE);
         Assert.False(b.ISALIVE);
         Assert.False(rig.Screen.Game.GAME_Over);
+        Assert.Empty(rig.Changes);
+
+        // The handler's own writes, seen with the model paused so no CalculateAI runs after it (GameModel.Step
+        // returns at :1913): every suit JUSTDIE = true, ISALIVE = false (frmSuitShoot.cs:6362-6363).
+        rig.Screen.Game.GAME_Paused = true;
+        var (c, d) = TwoSuits(rig);
+        rig.Step(Key(escape: true));
+        Assert.True(c.JUSTDIE);
+        Assert.False(c.ISALIVE);
+        Assert.True(d.JUSTDIE);
+        Assert.False(d.ISALIVE);
         Assert.Empty(rig.Changes);
     }
 }

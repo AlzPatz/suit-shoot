@@ -13,7 +13,17 @@ public class ReadmeDebugKeysTests
     public static readonly TheoryData<string> Keys = new()
     {
         "t", "k", "o", "f", "d", "j", "w", "r", "+", "-", "q", "p", "i", "n",
+        "Esc", // KeyDown, frmSuitShoot.cs:6356-6364
     };
+
+    [Fact]
+    public void Section_EscRow_CitesTheKeyDownTestBlock()
+    {
+        var row = RowFor(ReadmeSection(), "Esc");
+        Assert.True(row != null, "README \"Debug keys\" has no row for `Esc`");
+        Assert.Contains("frmSuitShoot.cs:6356-6364", row!.Split('|')[3], StringComparison.Ordinal);
+        Assert.Contains("Kills every enemy suit", row, StringComparison.Ordinal);
+    }
 
     /// <summary>The lines from "## Debug keys" up to the next "## " heading (without it); null when there is none.</summary>
     internal static IReadOnlyList<string>? Section(IEnumerable<string> readmeLines)

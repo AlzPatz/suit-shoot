@@ -22,7 +22,7 @@ Keyboard and mouse, as in 2009:
 | Play | left button | Fire | `frmSuitShoot.cs:6782-6796` |
 | Play | right button | Thrust | `frmSuitShoot.cs:6782-6796` |
 | Play | `P` | Pause / resume | `frmSuitShoot.cs:6610` |
-| Play | Esc | Destroys every suit on screen (a 2009 test key, kept) | `frmSuitShoot.cs:6358` |
+| Play | Esc | Destroys every suit on screen, only with `SUITSHOOT_DEBUG=1` (a 2009 test key, see "Debug keys") | `frmSuitShoot.cs:6356-6364` |
 | Name entry | letters, digits, `-` `.` `,` | Type the high-score name (up to 9 characters, see "Porting notes") | `frmSuitShoot.cs:6637-6654` |
 | Name entry | Backspace / Enter | Delete one character / confirm a non-empty name | `frmSuitShoot.cs:6381`, `:6390` |
 | High-score table after a game | Enter | Retry | `frmSuitShoot.cs:6227` |
@@ -152,6 +152,7 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
 | `p` | Sets `boolMoveLevel` (never read, so no stage change); `p` also pauses, whatever the flag (`frmSuitShoot.cs:6608-6614`) | `frmSuitShoot.cs:6756` |
 | `i` | Plays `Test.wav` (`test` in the SoundTable) | `frmSuitShoot.cs:6606` |
 | `n` | Toggles `boolAA` (anti-aliasing); no visible effect, the port has no AA setting | `frmSuitShoot.cs:6625-6635` |
+| `Esc` | Kills every enemy suit (a KeyDown key, in play). Without the flag Esc still leaves fullscreen and quits from the game-over table (`frmSuitShoot.cs:6219-6231`) | `frmSuitShoot.cs:6356-6364` |
 
 ## Porting notes
 
@@ -167,7 +168,8 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
 - 2009's `KeyPress` also appended the control characters of Enter, Backspace and Space, which its `KeyUp` then removed
   again. Those side effects are not reproduced: in 2009 Enter on an empty name confirmed an empty name (and the
   validation code then divided by zero), and Backspace at a full 9-character name removed two characters.
-- Esc in play destroys every suit, as in 2009, and in borderless fullscreen the same press also leaves fullscreen.
+- Esc in play destroys every suit, as in 2009, only with `SUITSHOOT_DEBUG=1` (decision O1); in borderless fullscreen
+  Esc leaves fullscreen whatever the flag.
 - 2009 quirk, kept: a score that would only take 10th place does not make the table (the position must be below 10).
 - **Deviation: the engine exhaust is clearly longer under thrust.** `tailextensionscalefactor` in
   `src/SuitShoot/Game/ExhaustParticle.cs` is raised from 2009's 0.00055 (`frmSuitShoot.cs:7677`) to 0.0015. At full
