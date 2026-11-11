@@ -57,6 +57,7 @@ public sealed class MenuScreen : IScreen<GameStep>
     private readonly Func<IScreen<GameStep>> toGame;
     private readonly Action<IScreen<GameStep>> changeTo;
     private readonly IAppControl app;
+    private readonly TitleMenuState? titleState; // the title's shared fields at the handover; null without a title
 
     // Set once this screen has asked for the game; cleared on Enter. 2009 left the menu state at once; here the asking
     // step still runs, and later steps (without a manager) must not ask again.
@@ -84,6 +85,10 @@ public sealed class MenuScreen : IScreen<GameStep>
 
     //Border
     private int menuBorderY = GAMEHEIGHT + BOTTOMBARHEIGHT + 200; // frmSuitShoot.cs:757
+    // boolBorderDone and boolMenuItemsComplete are never read by 2009's MENU code (RunMainMenu :2256-2525, the MENU
+    // draw :5039-5118); they are carried from the title so the form state is whole.
+    private bool boolBorderDone = false; // frmSuitShoot.cs:759
+    private bool boolMenuItemsComplete = false; // frmSuitShoot.cs:779
 
     //Options
     private int menuItemMoveComplete = 0; //None complete // frmSuitShoot.cs:762
@@ -152,6 +157,8 @@ public sealed class MenuScreen : IScreen<GameStep>
     /// <param name="app">Exit's quit hook (frmSuitShoot.cs:6332-6334).</param>
     /// <param name="highScoreFileName">The table file; null is <see cref="HighScoreTable.DefaultFileName"/>
     /// (frmSuitShoot.cs:40).</param>
+    /// <param name="titleState">The shared fields the title left (frmSuitShoot.cs:746-779); null when no title came
+    /// before this menu.</param>
     public MenuScreen(
         FastRandom rnd,
         EffectsModel effects,
@@ -159,7 +166,8 @@ public sealed class MenuScreen : IScreen<GameStep>
         Func<IScreen<GameStep>> toGame,
         Action<IScreen<GameStep>> changeTo,
         IAppControl app,
-        string? highScoreFileName = null)
+        string? highScoreFileName = null,
+        TitleMenuState? titleState = null)
     {
         this.rnd = rnd;
         this.effects = effects;
@@ -167,6 +175,7 @@ public sealed class MenuScreen : IScreen<GameStep>
         this.toGame = toGame;
         this.changeTo = changeTo;
         this.app = app;
+        this.titleState = titleState;
         HighScoreFileName = highScoreFileName ?? HighScoreTable.DefaultFileName; // frmSuitShoot.cs:40
         for (int i = 0; i < HighScoreNames.Length; i++) HighScoreNames[i] = ""; // filled by the first Update's read
     }
@@ -197,6 +206,16 @@ public sealed class MenuScreen : IScreen<GameStep>
 
     internal int ExitXPosition => ExitX;
 
+    internal int MenuBorderYPosition => menuBorderY;
+
+    internal bool BoolDoingStars => boolDoingStars;
+
+    internal bool BoolBorderDone => boolBorderDone;
+
+    internal bool BoolMenuItemsComplete => boolMenuItemsComplete;
+
+    internal int MenuItemMoveComplete => menuItemMoveComplete;
+
     internal IReadOnlyList<string> HighScoreNamesList => HighScoreNames;
 
     internal IReadOnlyList<int> HighScoreScoresList => HighScoreScores;
@@ -204,34 +223,77 @@ public sealed class MenuScreen : IScreen<GameStep>
     internal string HighScoreFile => HighScoreFileName;
 
     /// <summary>
-    /// Entering the menu: ResetMainMenuVariables (frmSuitShoot.cs:1390-1409; the title ran it at :1723 and :6620) and
-    /// boolMainMenuNeedsOptionsAnimation = true (:6621, the ticket's rule for every entry).
+    /// Entering the menu: ResetMainMenuVariables (frmSuitShoot.cs:1390-1409) over the shared fields the title handed
+    /// over (<see cref="TitleMenuState"/>, :746-779), as 2009's menu inherited the form's fields from the title.
     /// </summary>
     /// <remarks>
-    /// 2009's menu shared the form's fields with the title and inherited whatever the title left in them. This screen
-    /// cannot read the title's, so it starts them at the values the options animation starts from and at the finished
-    /// title's: items at −200 (:1450-1452), border at rest (:2804), dust on (:2759), no fade. After an early q, 2009 kept
-    /// the border at 710 (:1439) and never moved it, so the menu showed no border; the port does not reproduce that.
+    /// <para>Natural end of the title (ResetMainMenuVariables at :1723): boolMainMenuNeedsOptionsAnimation is left false
+    /// (:1395), so the items stay where the title slid them and Start just turns red (numOptionSelected 0, :5073).</para>
+    /// <para>Port deviation on the natural end: the title's big spade (:2787-2789) and border (:2800) move per frame, so
+    /// at 2009's uncapped frame rate (:2076-2078) all three items were in long before lengthTitle (:2939). At the port's
+    /// fixed step the title ends with Exit still sliding (Start and High Scores at rest), and the flag left false would
+    /// freeze Exit off-screen for good. So when the title had not finished the items (boolMenuItemsComplete false,
+    /// :2810, :2933) the flag is set true and the menu's animation (:2308-2431) carries on from the handed-over
+    /// positions: the items already in stay, the rest finish their one slide. Nothing restarts from −200.</para>
+    /// <para>q (:6618-6623): ResetMainMenuVariables (:6620), then the flag true (:6621), so the options animation
+    /// continues from wherever the title had the items (once from −200 after an early q; nothing more to slide after a
+    /// late one).</para>
+    /// <para>No title state (a menu with no title before it): today's start values, items at −200 (:1450-1452) with the
+    /// flag true (:6621), border at rest (:2804), dust on (:2759).</para>
+    /// <para>Kept 2009 quirks after an early q: the border is handed over at 710 (GAMEHEIGHT + BOTTOMBARHEIGHT + 200,
+    /// :757, :1439), the menu never moves it (:2256-2525) and draws it there, off-screen (:5052), so no border shows; and
+    /// boolDoingStars stays false until the title's fade-in had completed (:2759), so the menu draws no dust (:5043)
+    /// though ProcessDustBitsForMenus still runs (:2301).</para>
+    /// <para>The fade is reset on both paths (not part of the handover).</para>
     /// </remarks>
     public void Enter()
     {
         _leaving = false;
-        ResetMainMenuVariables();
-        boolMainMenuNeedsOptionsAnimation = true; // frmSuitShoot.cs:6621
+        if (titleState is { } t)
+        {
+            // The form fields the title left (frmSuitShoot.cs:746-779), as the 2009 menu inherited them.
+            StartX = t.StartX; // frmSuitShoot.cs:771
+            HighScoreX = t.HighScoreX; // frmSuitShoot.cs:772
+            ExitX = t.ExitX; // frmSuitShoot.cs:773
+            menuItemMoveComplete = t.MenuItemMoveComplete; // frmSuitShoot.cs:762
+            menuItemShakeCount = t.MenuItemShakeCount; // frmSuitShoot.cs:764
+            menuItemMoveSpeed = t.MenuItemMoveSpeed; // frmSuitShoot.cs:775
+            MenuJudderMovement = t.MenuJudderMovement; // frmSuitShoot.cs:778
+            boolMenuItemsComplete = t.BoolMenuItemsComplete; // frmSuitShoot.cs:779
+            menuStartY = t.MenuStartY; // frmSuitShoot.cs:768
+            menuHighScoreY = t.MenuHighScoreY; // frmSuitShoot.cs:769
+            menuExitY = t.MenuExitY; // frmSuitShoot.cs:770
+            menuBorderY = t.MenuBorderY; // frmSuitShoot.cs:757
+            boolBorderDone = t.BoolBorderDone; // frmSuitShoot.cs:759
+            boolDoingStars = t.BoolDoingStars; // frmSuitShoot.cs:746
 
-        // The title-shared fields (see remarks).
-        StartX = -200; // frmSuitShoot.cs:1450
-        HighScoreX = -200; // frmSuitShoot.cs:1451
-        ExitX = -200; // frmSuitShoot.cs:1452
-        menuItemMoveComplete = 0; // frmSuitShoot.cs:1443
-        menuItemShakeCount = 0; // frmSuitShoot.cs:1445
-        menuItemMoveSpeed = 3; // frmSuitShoot.cs:1454
-        MenuJudderMovement = 0; // frmSuitShoot.cs:1455
-        menuStartY = ((GAMEHEIGHT + BOTTOMBARHEIGHT) / 2) - menItemSpacing; // frmSuitShoot.cs:1447
-        menuHighScoreY = ((GAMEHEIGHT + BOTTOMBARHEIGHT) / 2); // frmSuitShoot.cs:1448
-        menuExitY = ((GAMEHEIGHT + BOTTOMBARHEIGHT) / 2) + menItemSpacing; // frmSuitShoot.cs:1449
-        menuBorderY = 0; // frmSuitShoot.cs:2804 (the finished title's border; the menu only draws it, :5052)
-        boolDoingStars = true; // frmSuitShoot.cs:2759 (the finished title's dust)
+            ResetMainMenuVariables(); // natural end frmSuitShoot.cs:1723 / q :6620 (flag false, :1395)
+            if (t.ViaQ) boolMainMenuNeedsOptionsAnimation = true; // frmSuitShoot.cs:6621, q only
+            // Port deviation (see remarks): a natural end before the title finished sliding the items in keeps the
+            // animation going from where the title left them, instead of freezing the rest off-screen.
+            else if (!t.BoolMenuItemsComplete) boolMainMenuNeedsOptionsAnimation = true; // frmSuitShoot.cs:2810, :2933
+        }
+        else
+        {
+            // No title before this menu: today's start values (see remarks).
+            ResetMainMenuVariables();
+            boolMainMenuNeedsOptionsAnimation = true; // frmSuitShoot.cs:6621
+
+            StartX = -200; // frmSuitShoot.cs:1450
+            HighScoreX = -200; // frmSuitShoot.cs:1451
+            ExitX = -200; // frmSuitShoot.cs:1452
+            menuItemMoveComplete = 0; // frmSuitShoot.cs:1443
+            menuItemShakeCount = 0; // frmSuitShoot.cs:1445
+            menuItemMoveSpeed = 3; // frmSuitShoot.cs:1454
+            MenuJudderMovement = 0; // frmSuitShoot.cs:1455
+            menuStartY = ((GAMEHEIGHT + BOTTOMBARHEIGHT) / 2) - menItemSpacing; // frmSuitShoot.cs:1447
+            menuHighScoreY = ((GAMEHEIGHT + BOTTOMBARHEIGHT) / 2); // frmSuitShoot.cs:1448
+            menuExitY = ((GAMEHEIGHT + BOTTOMBARHEIGHT) / 2) + menItemSpacing; // frmSuitShoot.cs:1449
+            menuBorderY = 0; // frmSuitShoot.cs:2804 (the finished title's border; the menu only draws it, :5052)
+            boolDoingStars = true; // frmSuitShoot.cs:2759 (the finished title's dust)
+        }
+
+        // Both paths: no fade carried over.
         boolFadingToBlack = false;
         boolFadeComplete = false;
         fadeDirection = IN;

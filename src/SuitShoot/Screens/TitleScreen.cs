@@ -57,7 +57,7 @@ public sealed class TitleScreen : IScreen<GameStep>
     private readonly FastRandom rnd; // frmSuitShoot.cs:452 (the form's one rnd)
     private readonly EffectsModel effects; // dustBits/numDustBits (frmSuitShoot.cs:467-470)
     private readonly MusicPlayer? music; // HP and GP (frmSuitShoot.cs:29-30)
-    private readonly Func<IScreen<GameStep>> toMenu;
+    private readonly Func<TitleMenuState, IScreen<GameStep>> toMenu;
     private readonly Action<IScreen<GameStep>> changeTo;
 
     // Set once this screen has asked for the menu; cleared on Enter. 2009 left the title state at once, so the title
@@ -139,13 +139,14 @@ public sealed class TitleScreen : IScreen<GameStep>
     /// :2875, :2914); pass the one the <paramref name="effects"/> use, as 2009 had one form rnd (:452).</param>
     /// <param name="effects">The dust pool and ProcessDustBitsForMenus (frmSuitShoot.cs:3191-3264).</param>
     /// <param name="music">The music player; null runs without music.</param>
-    /// <param name="toMenu">Gives the menu screen to change to.</param>
+    /// <param name="toMenu">Gives the menu screen to change to, from the shared menu fields the title leaves
+    /// (<see cref="TitleMenuState"/>, frmSuitShoot.cs:746-779).</param>
     /// <param name="changeTo">The seam to <see cref="ScreenManager{TStep}.ChangeTo"/>.</param>
     public TitleScreen(
         FastRandom rnd,
         EffectsModel effects,
         MusicPlayer? music,
-        Func<IScreen<GameStep>> toMenu,
+        Func<TitleMenuState, IScreen<GameStep>> toMenu,
         Action<IScreen<GameStep>> changeTo)
     {
         this.rnd = rnd;
@@ -154,6 +155,22 @@ public sealed class TitleScreen : IScreen<GameStep>
         this.toMenu = toMenu;
         this.changeTo = changeTo;
         bigspadeY = GAMEHEIGHT - (LargeShipHeight / 2) - 150; // frmSuitShoot.cs:1432 (bigspadeY has no initialiser at :748)
+    }
+
+    /// <summary>For callers that don't take the state; the menu they give then starts from its own start values.</summary>
+    /// <param name="rnd">As the other constructor.</param>
+    /// <param name="effects">As the other constructor.</param>
+    /// <param name="music">As the other constructor.</param>
+    /// <param name="toMenu">Gives the menu screen to change to; the handed-over state is dropped.</param>
+    /// <param name="changeTo">As the other constructor.</param>
+    public TitleScreen(
+        FastRandom rnd,
+        EffectsModel effects,
+        MusicPlayer? music,
+        Func<IScreen<GameStep>> toMenu,
+        Action<IScreen<GameStep>> changeTo)
+        : this(rnd, effects, music, _ => toMenu(), changeTo)
+    {
     }
 
     public string Name => "Title";
@@ -258,26 +275,30 @@ public sealed class TitleScreen : IScreen<GameStep>
         int timeamount = time.Ms; // frmSuitShoot.cs:1678 (timeamount → Ms)
 
         //If hit q go to main menu. The q KeyPress (frmSuitShoot.cs:6617-6623) ran in the DoEvents at the end of the
-        // previous pass (:2076). 2009 also called ResetMainMenuVariables() (:6620) and set
-        // boolMainMenuNeedsOptionsAnimation = true (:6621): the menu screen does both on Enter (P3b). ChangeTo is
-        // deferred, so this step still runs and draws the title; the menu's first Update is the next step (in 2009
-        // this pass already ran the menu).
+        // previous pass (:2076), so the title's fields at the start of this step are what 2009's menu inherited. The
+        // menu gets them (TitleMenuState, ViaQ true) and on Enter runs ResetMainMenuVariables() (:6620), then sets
+        // boolMainMenuNeedsOptionsAnimation = true (:6621): the animation continues from wherever the title had the
+        // items. ChangeTo is deferred, so this step still runs and draws the title; the menu's first Update is the next
+        // step (in 2009 this pass already ran the menu).
         if (step.Input.Keys.QPressed && !_leaving) // frmSuitShoot.cs:6618
         {
             _leaving = true;
-            changeTo(toMenu()); // frmSuitShoot.cs:6622
+            changeTo(toMenu(MenuState(viaQ: true))); // frmSuitShoot.cs:6620-6622
         }
 
         RunTitleScreen(time); // frmSuitShoot.cs:1721
 
-        //Move to the menu (finishtitle is set in RunTitleScreen), exactly where 2009 sets PROGRAM_STATE.MENU. 2009 also
-        // ran ResetMainMenuVariables() on every title pass (:1723); the menu screen does that on Enter (P3b). On this
-        // natural end 2009 did not set boolMainMenuNeedsOptionsAnimation (only q :6621 and :2512 do). ChangeTo is
-        // deferred, so this step still draws the title where 2009's pass drew the menu.
+        //Move to the menu (finishtitle is set in RunTitleScreen), exactly where 2009 sets PROGRAM_STATE.MENU. The menu
+        // gets the title's shared fields as RunTitleScreen left them (TitleMenuState, ViaQ false) and on Enter runs the
+        // ResetMainMenuVariables() 2009 ran on every title pass (:1723), which leaves
+        // boolMainMenuNeedsOptionsAnimation false (:1395): the items stay where the title slid them. If the title ended
+        // before the items were all in (boolMenuItemsComplete false; at the port's fixed step Exit is still sliding),
+        // the menu sets the flag and finishes that one slide (MenuScreen.Enter remarks). ChangeTo is deferred, so this
+        // step still draws the title where 2009's pass drew the menu.
         if (finishtitle && !_leaving) // frmSuitShoot.cs:1722
         {
             _leaving = true;
-            changeTo(toMenu()); // frmSuitShoot.cs:1722
+            changeTo(toMenu(MenuState(viaQ: false))); // frmSuitShoot.cs:1722-1723
         }
 
         //Process fading
@@ -304,6 +325,20 @@ public sealed class TitleScreen : IScreen<GameStep>
 
         Draw(step.Draw, time); // frmSuitShoot.cs:2054
     }
+
+    /// <summary>The form fields the title shares with the menu (frmSuitShoot.cs:746-779), as they are now.</summary>
+    private TitleMenuState MenuState(bool viaQ) => new(
+        viaQ,
+        StartX, HighScoreX, ExitX, // frmSuitShoot.cs:771-773
+        menuItemMoveComplete, // frmSuitShoot.cs:762
+        menuItemShakeCount, // frmSuitShoot.cs:764
+        menuItemMoveSpeed, // frmSuitShoot.cs:775
+        MenuJudderMovement, // frmSuitShoot.cs:778
+        boolMenuItemsComplete, // frmSuitShoot.cs:779
+        menuStartY, menuHighScoreY, menuExitY, // frmSuitShoot.cs:768-770
+        menuBorderY, // frmSuitShoot.cs:757
+        boolBorderDone, // frmSuitShoot.cs:759
+        boolDoingStars); // frmSuitShoot.cs:746
 
     /// <summary>RunTitleScreen (frmSuitShoot.cs:2528-2946), verbatim.</summary>
     private void RunTitleScreen(StepTime time)

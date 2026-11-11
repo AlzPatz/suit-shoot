@@ -24,8 +24,91 @@ public class AppScreensTests
     private static StepInputState Idle => new(false, false, false, false, false, false, Vector2.Zero);
 
     /// <summary>A KeyDown: the named edges plus "any key" (frmSuitShoot.cs:6238).</summary>
-    private static StepInputState Press(bool q = false, bool down = false, bool enter = false) =>
-        Idle with { Keys = new KeyboardState() with { QPressed = q, DownPressed = down, EnterPressed = enter, AnyPressed = true } };
+    private static StepInputState Press(bool q = false, bool down = false, bool enter = false, bool escape = false) =>
+        Idle with
+        {
+            Keys = new KeyboardState() with
+            {
+                QPressed = q, DownPressed = down, EnterPressed = enter, EscapePressed = escape, AnyPressed = true,
+            },
+        };
+
+    /// <summary>The menu items' rest x (frmSuitShoot.cs:2322, :2361, :2399).</summary>
+    private const int Rest = GAMEWIDTH / 2;
+
+    /// <summary>
+    /// The lowest x an item can judder to once it has reached <see cref="Rest"/>: each shake step adds intTemp in
+    /// [−2, 2] (rnd.Next(2·maxMenuJudderStep + 1) − maxMenuJudderStep, frmSuitShoot.cs:2334) for at most 6 steps
+    /// (menuItemShakeTime 90 ms over steps of 16/17 ms, :2340), so 150 − 12. <see cref="JudderCeiling"/> likewise.
+    /// </summary>
+    private const int JudderFloor = Rest - 12;
+
+    private const int JudderCeiling = Rest + 12;
+
+    /// <summary>menuBorderY as ResetTitleScreenVariables leaves it (frmSuitShoot.cs:757, :1439).</summary>
+    private const int BorderOffScreen = GAMEHEIGHT + BOTTOMBARHEIGHT + 200;
+
+    /// <summary>The main menu draw with Start selected (frmSuitShoot.cs:5065-5073): StartRed, the others white, at the
+    /// items' current x (int division of the widths 120, 226, 79) and the Ys 205, 255, 305 (:768-770).</summary>
+    private static void AssertStartRedOthersWhite(Rig rig, MenuScreen menu)
+    {
+        var requests = rig.List.Requests;
+        Assert.Contains(new ImageRequest("StartRed", menu.StartXPosition - (120 / 2), 205, 120, 18), requests);
+        Assert.Contains(new ImageRequest("HighScoresWhite", menu.HighScoreXPosition - (226 / 2), 255, 226, 18), requests);
+        Assert.Contains(new ImageRequest("ExitWhite", menu.ExitXPosition - (79 / 2), 305, 79, 18), requests);
+        Assert.DoesNotContain(requests, r => r is ImageRequest { Tex: "StartWhite" or "HighScoresRed" or "ExitRed" });
+    }
+
+    private static (int Start, int HighScore, int Exit, bool Flag, int BorderY, bool DoingStars) EntryState(MenuScreen m) =>
+        (m.StartXPosition, m.HighScoreXPosition, m.ExitXPosition, m.BoolMainMenuNeedsOptionsAnimation,
+            m.MenuBorderYPosition, m.BoolDoingStars);
+
+    /// <summary>
+    /// Steps a title-fed menu through its options animation (frmSuitShoot.cs:2308-2431) until the flag clears, checking
+    /// every step: Start red and the others white; each item, once it has left −200, strictly rises until it first
+    /// reaches <see cref="Rest"/> and afterwards stays within the judder; High Scores waits at −200 until Start has
+    /// reached rest and Exit until High Scores has (the 2009 order, :2311-2423). Ends with all three at rest.
+    /// </summary>
+    private static void StepThroughOneSlideIn(Rig rig, MenuScreen menu, Action? eachStep = null)
+    {
+        var reached = new bool[3];
+        var prev = new[] { menu.StartXPosition, menu.HighScoreXPosition, menu.ExitXPosition };
+        for (int i = 0; i < 3; i++) reached[i] = prev[i] == Rest;
+
+        while (menu.BoolMainMenuNeedsOptionsAnimation)
+        {
+            Assert.True(rig.N < StepCap, "never got there");
+            rig.Step(Idle);
+            Assert.Same(menu, rig.Screens.Current);
+            AssertStartRedOthersWhite(rig, menu);
+            Assert.Equal(0, menu.NumOptionSelected);
+            eachStep?.Invoke();
+
+            var x = new[] { menu.StartXPosition, menu.HighScoreXPosition, menu.ExitXPosition };
+            for (int i = 0; i < 3; i++)
+            {
+                if (!reached[i])
+                {
+                    if (prev[i] > -200) Assert.True(x[i] > prev[i], $"item {i} went from {prev[i]} to {x[i]} at step {rig.N - 1}");
+                    else Assert.True(x[i] >= prev[i], $"item {i} went from {prev[i]} to {x[i]} at step {rig.N - 1}");
+                    Assert.True(x[i] <= Rest);
+                    if (x[i] == Rest) reached[i] = true;
+                }
+                else
+                {
+                    Assert.InRange(x[i], JudderFloor, JudderCeiling);
+                }
+
+                if (i > 0 && !reached[i - 1]) Assert.Equal(-200, x[i]);
+            }
+
+            prev = x;
+        }
+
+        Assert.Equal(Rest, menu.StartXPosition);
+        Assert.Equal(Rest, menu.HighScoreXPosition);
+        Assert.Equal(Rest, menu.ExitXPosition);
+    }
 
     private sealed class FakeAppControl : IAppControl
     {
@@ -155,6 +238,144 @@ public class AppScreensTests
         rig.Step(Press(enter: true)); // :6329-6334
 
         Assert.Equal(1, rig.App.QuitCalls);
+    }
+
+    // ---- The title's shared menu fields carried into the menu (TitleMenuState) -----------------------------------------
+
+    [Fact]
+    public void NaturalEnd_TheMenuKeepsTheTitlesItemsInPlace_StartJustTurnsRed()
+    {
+        var rig = new Rig();
+        rig.Screens.Start();
+        rig.StepUntil(() => rig.Screens.Current is MenuScreen); // no q: the title runs to finishtitle (:1722)
+        var menu = Assert.IsType<MenuScreen>(rig.Screens.Current);
+
+        // On entry, before its first step: the items, border and dust are the title's (:2804, :2759, :2824/:2863). At
+        // the port's fixed step the title ends (lengthTitle, :2939) with Start and High Scores in and Exit still
+        // sliding (check run 1: Exit handed over at −50), so the menu carries on with that one slide (MenuScreen.Enter
+        // remarks, port deviation from :1395) instead of freezing Exit off-screen.
+        Assert.Equal(GAMEWIDTH / 2, menu.StartXPosition);
+        Assert.Equal(GAMEWIDTH / 2, menu.HighScoreXPosition);
+        Assert.InRange(menu.ExitXPosition, -199, GAMEWIDTH / 2); // already moving: no restart from −200
+        Assert.Equal(!menu.BoolMenuItemsComplete, menu.BoolMainMenuNeedsOptionsAnimation);
+        Assert.Equal(0, menu.MenuBorderYPosition);
+        Assert.True(menu.BoolDoingStars);
+        Assert.True(menu.BoolBorderDone);
+
+        // The rest of the one slide: Start and High Scores never move, Exit only rises to rest; Start red, others white.
+        int exitAtEntry = menu.ExitXPosition;
+        StepThroughOneSlideIn(rig, menu, () =>
+        {
+            Assert.Equal(GAMEWIDTH / 2, menu.StartXPosition);
+            Assert.Equal(GAMEWIDTH / 2, menu.HighScoreXPosition);
+            Assert.True(menu.ExitXPosition >= exitAtEntry, $"Exit went back to {menu.ExitXPosition}");
+        });
+
+        // Nothing slides in again: every later step has all three at rest, Start red and the others white (:5065-5073).
+        for (int i = 0; i < 300; i++)
+        {
+            rig.Step(Idle);
+            Assert.Same(menu, rig.Screens.Current);
+            Assert.Equal(GAMEWIDTH / 2, menu.StartXPosition);
+            Assert.Equal(GAMEWIDTH / 2, menu.HighScoreXPosition);
+            Assert.Equal(GAMEWIDTH / 2, menu.ExitXPosition);
+            Assert.False(menu.BoolMainMenuNeedsOptionsAnimation);
+            Assert.Equal(0, menu.NumOptionSelected);
+            var requests = rig.List.Requests;
+            Assert.Contains(new ImageRequest("StartRed", 90, 205, 120, 18), requests); // 150 − 120/2
+            Assert.Contains(new ImageRequest("HighScoresWhite", 37, 255, 226, 18), requests); // 150 − 226/2
+            Assert.Contains(new ImageRequest("ExitWhite", 111, 305, 79, 18), requests); // 150 − 79/2
+            Assert.DoesNotContain(requests, r => r is ImageRequest { Tex: "StartWhite" or "HighScoresRed" or "ExitRed" });
+        }
+    }
+
+    [Fact]
+    public void QEarly_TheMenuSlidesEachItemInOnce_In2009Order_BorderKeptOffScreen()
+    {
+        var rig = new Rig();
+        var menu = ToMenu(rig); // q on step 1, items still at −200
+
+        // On entry: the title's fields as ResetTitleScreenVariables left them (:1439, :1450-1452, :1430), then
+        // ResetMainMenuVariables and the flag true (:6620-6621).
+        Assert.True(menu.BoolMainMenuNeedsOptionsAnimation);
+        Assert.Equal(-200, menu.StartXPosition);
+        Assert.Equal(-200, menu.HighScoreXPosition);
+        Assert.Equal(-200, menu.ExitXPosition);
+        Assert.Equal(BorderOffScreen, menu.MenuBorderYPosition);
+        Assert.False(menu.BoolDoingStars);
+
+        // The kept 2009 quirk: the menu never moves the border (:2256-2525) and draws it at 710, off-screen (:5052).
+        StepThroughOneSlideIn(rig, menu,
+            () => Assert.Contains(new ImageRequest("ShootSuitBorder", 0, BorderOffScreen, 300, 510), rig.List.Requests));
+        Assert.False(menu.BoolMainMenuNeedsOptionsAnimation);
+    }
+
+    [Fact]
+    public void QLate_TheMenuDoesNotSlideTheItemsInAgain()
+    {
+        // The title's natural-end step (toMenu): the latest step q can be pressed on, with Start and High Scores in and
+        // Exit sliding (at the port's fixed step the title never has all three in, see NaturalEnd_…).
+        var probe = new Rig();
+        probe.Screens.Start();
+        probe.StepUntil(() => probe.Screens.Current is MenuScreen);
+        int toMenuStep = probe.N - 1;
+
+        var rig = new Rig();
+        rig.Screens.Start();
+        while (rig.N < toMenuStep) rig.Step(Idle);
+        Assert.IsType<TitleScreen>(rig.Screens.Current);
+        rig.Step(Press(q: true)); // the q KeyPress of the previous pass (:2076, :6618-6623)
+        var menu = Assert.IsType<MenuScreen>(rig.Screens.Current);
+
+        Assert.True(menu.BoolMainMenuNeedsOptionsAnimation); // :6621
+        Assert.Equal(GAMEWIDTH / 2, menu.StartXPosition);
+        Assert.Equal(GAMEWIDTH / 2, menu.HighScoreXPosition);
+        Assert.InRange(menu.ExitXPosition, -199, GAMEWIDTH / 2); // Exit mid-slide, handed over as it was
+
+        // Start and High Scores only judder (never below 150 − 12); Exit finishes its one slide from where the title
+        // had it: no second slide from −200.
+        int exitAtEntry = menu.ExitXPosition;
+        StepThroughOneSlideIn(rig, menu, () =>
+        {
+            Assert.InRange(menu.StartXPosition, JudderFloor, JudderCeiling);
+            Assert.InRange(menu.HighScoreXPosition, JudderFloor, JudderCeiling);
+            Assert.True(menu.ExitXPosition >= exitAtEntry, $"Exit went back to {menu.ExitXPosition}");
+        });
+        Assert.False(menu.BoolMainMenuNeedsOptionsAnimation);
+    }
+
+    [Fact]
+    public void GameOverThenTitleThenMenu_BehavesAsTheFirstTime()
+    {
+        var rig = new Rig();
+        var menu1 = ToMenu(rig);
+        var firstEntry = EntryState(menu1);
+
+        // The menu's Start path to the game (as Stack_StartsOnTheTitle_…).
+        rig.StepUntil(() => !menu1.BoolMainMenuNeedsOptionsAnimation);
+        rig.Step(Press(enter: true));
+        rig.StepUntil(() => menu1.NumCurrentMenu == MenuScreen.menuGAME);
+        rig.StepUntil(() => menu1.FadeDirection == IN && menu1.BoolFadeComplete);
+        rig.Step(Press(enter: true)); // any key on the instructions
+        rig.StepUntil(() => rig.Screens.Current is not MenuScreen);
+        var game = Assert.IsType<GameScreen>(rig.Screens.Current);
+
+        // Game over below the table (as GameOverTests.GameOver), Escape at the table (:6219), back to a new title.
+        game.Game.PlayerScore = 1000;
+        game.Game.Player.EndOfGame();
+        rig.StepUntil(() => game.BoolAtEnd);
+        rig.Step(Press(escape: true));
+        rig.StepUntil(() => rig.Screens.Current is TitleScreen);
+
+        rig.Step(Idle);
+        rig.Step(Press(q: true));
+        var menu2 = Assert.IsType<MenuScreen>(rig.Screens.Current);
+        Assert.NotSame(menu1, menu2);
+        Assert.Equal(firstEntry, EntryState(menu2));
+        Assert.Equal((-200, -200, -200, true, BorderOffScreen, false), EntryState(menu2));
+
+        StepThroughOneSlideIn(rig, menu2);
+        Assert.False(menu2.BoolMainMenuNeedsOptionsAnimation);
     }
 
     [Fact]

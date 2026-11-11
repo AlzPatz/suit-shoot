@@ -16,7 +16,9 @@ namespace SuitShoot.Screens;
 /// and each return to the title makes a fresh screen, as 2009 reset its variables (ResetGameVariables :1702, :1742;
 /// ResetTitleScreenVariables :1708). The title and the menu share one <see cref="EffectsModel"/>, so the dust carries
 /// over as the form's one dustBits array did (:467-470); each game has its own (ResetGameVariables cleared the pools,
-/// :1562-1588).
+/// :1562-1588). The title hands the menu the form fields they shared (the menu items, border and dust flag) as a
+/// <see cref="TitleMenuState"/>, so the menu carries on from where the title left them, as 2009's did (natural end
+/// :1721-1723, q :6618-6623). Game over → title → menu takes the same path.
 /// </remarks>
 public static class AppScreens
 {
@@ -43,7 +45,8 @@ public static class AppScreens
 
         IScreen<GameStep> MakeTitle() => new TitleScreen(rnd, effects, music, MakeMenu, ChangeTo);
 
-        IScreen<GameStep> MakeMenu() => new MenuScreen(rnd, effects, music, MakeGame, ChangeTo, app, highScoreFileName);
+        IScreen<GameStep> MakeMenu(TitleMenuState titleState) =>
+            new MenuScreen(rnd, effects, music, MakeGame, ChangeTo, app, highScoreFileName, titleState);
 
         IScreen<GameStep> MakeGame() => new GameScreen(
             new GameModel(rnd), new EffectsModel(rnd), fonts, music, debug, MakeTitle, MakeGame, ChangeTo, highScoreFileName);
