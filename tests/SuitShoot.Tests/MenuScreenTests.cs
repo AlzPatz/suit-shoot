@@ -69,6 +69,8 @@ public class MenuScreenTests
     {
         public FakeSoundBackend Fake { get; } = new();
 
+        public SoundManager Sound { get; }
+
         public GameStub Game { get; } = new();
 
         public FakeAppControl App { get; } = new();
@@ -102,13 +104,16 @@ public class MenuScreenTests
             }
 
             var sound = new SoundManager(Fake);
+            Sound = sound;
             SoundTable.LoadAll(sound, "/any", new StringWriter());
+            var music = new MusicPlayer(sound);
+            music.PlayLooping(SoundTable.Happy); // the title's music, still playing when the menu opens
             var rnd = new FastRandom(7);
             ScreenManager<GameStep>? screens = null;
             Menu = new MenuScreen(
                 rnd,
                 new EffectsModel(rnd),
-                new MusicPlayer(sound),
+                music,
                 () =>
                 {
                     ToGameCalls++;
@@ -140,6 +145,7 @@ public class MenuScreenTests
             var step = new GameStep(input, new StepTime(N), List);
             if (Screens != null) Screens.Step(step);
             else Menu.Update(step);
+            Sound.Update(FixedStepClock.StepSeconds); // after the screen, as SuitShootApp's step
             N++;
         }
 
@@ -340,12 +346,14 @@ public class MenuScreenTests
     }
 
     [Fact]
-    public void EnterOnStart_FadesToTheInstructions_ThenAnyKey_StopsHappyAndAsksForTheGameOnce()
+    public void EnterOnStart_FadesToTheInstructions_ThenAnyKey_FadesHappyOutAndAsksForTheGameOnce()
     {
         var rig = new Rig();
         int n = RunStartToGame(rig);
 
-        Assert.Contains("Stop:happy", rig.Fake.Calls); // :2466, on that step
+        // :2466 HP.Stop() became a 500 ms fade (decision 3bd9959d): not stopped on that step, ramping down from 1.
+        Assert.DoesNotContain("Stop:happy", rig.Fake.Calls);
+        Assert.True(rig.Sound.IsFading(SoundTable.Happy));
         Assert.Equal(1, rig.ToGameCalls);
         Assert.Equal(new[] { (n, (IScreen<GameStep>)rig.Game) }, rig.Changes);
 
@@ -353,6 +361,37 @@ public class MenuScreenTests
         for (int i = 0; i < 200; i++) rig.Step(i % 2 == 0 ? Idle : Enter);
         Assert.Equal(1, rig.ToGameCalls);
         Assert.Single(rig.Changes);
+        Assert.Equal(1, rig.Fake.Calls.Count(c => c == "Stop:happy"));
+    }
+
+    [Fact]
+    public void Start_HappyIsStoppedOnlyAfterItsFadeReachedZero_500MsLater()
+    {
+        var rig = new Rig();
+        int n = RunStartToGame(rig);
+        Assert.DoesNotContain("Stop:happy", rig.Fake.Calls); // not on the Start step itself
+
+        // 500 ms of 1/60 s steps is 30 Sound.Updates; step n ran the first, so the stop comes on step n + 29.
+        int stepsToStop = (int)Math.Round(SoundTable.MusicFadeOutMs / 1000f / FixedStepClock.StepSeconds);
+        Assert.Equal(30, stepsToStop);
+        while (rig.N < n + stepsToStop - 1)
+        {
+            rig.Step(Idle);
+            Assert.DoesNotContain("Stop:happy", rig.Fake.Calls);
+            Assert.True(rig.Fake.Volumes[SoundTable.Happy] > 0f, "happy reached 0 early");
+        }
+
+        rig.Step(Idle); // step n + 29
+        Assert.Equal(1, rig.Fake.Calls.Count(c => c == "Stop:happy"));
+
+        // The last volume sent before the stop is 0, and every volume sent on the way was within 0..1.
+        int stop = rig.Fake.Calls.IndexOf("Stop:happy");
+        int lastVolume = rig.Fake.Calls.LastIndexOf("SetVolume:happy");
+        Assert.True(lastVolume >= 0 && lastVolume < stop);
+        Assert.Equal(0f, rig.Fake.Volumes[SoundTable.Happy]);
+        Assert.All(rig.Fake.VolumeLog.Where(v => v.Name == SoundTable.Happy),
+            v => Assert.InRange(v.Volume, 0f, SoundTable.HappyTargetVolume));
+        Assert.False(rig.Sound.IsFading(SoundTable.Happy));
     }
 
     [Fact]
@@ -366,7 +405,8 @@ public class MenuScreenTests
         Assert.Same(rig.Game, rig.Screens.Current);
         Assert.Equal(1, rig.Game.Enters);
         Assert.Empty(rig.Game.Updates);
-        Assert.Contains("Stop:happy", rig.Fake.Calls);
+        Assert.DoesNotContain("Stop:happy", rig.Fake.Calls); // fading out (decision 3bd9959d), not cut
+        Assert.True(rig.Sound.IsFading(SoundTable.Happy));
 
         rig.Step(Idle);
         Assert.Equal(new[] { n + 1 }, rig.Game.Updates);

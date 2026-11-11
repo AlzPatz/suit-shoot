@@ -608,8 +608,9 @@ public sealed class MenuScreen : IScreen<GameStep>
                 if ((fadeDirection == OUT) && (boolFadeComplete) && (boolLeavingScreen) && !_leaving) // frmSuitShoot.cs:2459
                 {
                     _leaving = true;
-                    //Stop Sound
-                    music?.Stop(SoundTable.Happy); // frmSuitShoot.cs:2466 (HP.Stop())
+                    //Stop Sound. 2009 cut hard (HP.Stop(), frmSuitShoot.cs:2466); the port fades happy out and stops it
+                    // when the fade ends (decision 3bd9959d).
+                    music?.FadeOutAndStop(SoundTable.Happy, SoundTable.MusicFadeOutMs); // frmSuitShoot.cs:2466
                     //Move onto the game. GAME_JustStarted = true; PROGRAM_State = PROGRAM_STATE.GAME (:2463-2464): the
                     // game screen starts itself on Enter. Deferred: this step still draws the menu.
                     changeTo(toGame()); // frmSuitShoot.cs:2463-2464

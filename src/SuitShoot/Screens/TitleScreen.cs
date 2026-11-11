@@ -191,8 +191,9 @@ public sealed class TitleScreen : IScreen<GameStep>
 
         //Stop Song if game was playing. 2009's GP.Stop() (frmSuitShoot.cs:2547) sits after the break of case -1 and never
         // ran; the port runs it on entering the title, before the first case -1 step, so git is stopped before happy
-        // starts (:2618).
-        music?.Stop(SoundTable.Git); // frmSuitShoot.cs:2547
+        // starts (:2618). The port fades git out and stops it when the fade ends, where 2009 cut hard (decision
+        // 3bd9959d).
+        music?.FadeOutAndStop(SoundTable.Git, SoundTable.MusicFadeOutMs); // frmSuitShoot.cs:2547
     }
 
     public void Exit()
@@ -396,7 +397,8 @@ public sealed class TitleScreen : IScreen<GameStep>
                     stagejuststarted = false; // frmSuitShoot.cs:2615
 
                     //Start Happy
-                    music?.PlayLooping(SoundTable.Happy); // frmSuitShoot.cs:2618
+                    // HP.PlayLooping() (frmSuitShoot.cs:2618), faded in from 0 (decision 3bd9959d).
+                    music?.FadeInLooping(SoundTable.Happy, SoundTable.HappyTargetVolume, SoundTable.MusicFadeInMs); // frmSuitShoot.cs:2618
                 }
 
                 if (!boolFadingToBlack) // frmSuitShoot.cs:2621

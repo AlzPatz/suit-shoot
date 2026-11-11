@@ -40,6 +40,8 @@ public class AppScreensTests
 
         public FakeAppControl App { get; } = new();
 
+        public SoundManager Sound { get; }
+
         public StepDrawList List { get; } = new();
 
         public ScreenManager<GameStep> Screens { get; }
@@ -53,6 +55,7 @@ public class AppScreensTests
             TableFile = Path.Combine(HighScoreTableTests.TempFolder(), "HScore.ppp");
             File.Copy(HighScoreTableTests.SamplePath, TableFile);
             var sound = new SoundManager(Fake);
+            Sound = sound;
             SoundTable.LoadAll(sound, "/any", new StringWriter());
             Screens = AppScreens.Create(new FastRandom(7), Fonts, new MusicPlayer(sound), DebugSettings.Off, App, TableFile);
         }
@@ -61,6 +64,7 @@ public class AppScreensTests
         {
             List.Clear();
             Screens.Step(new GameStep(input, new StepTime(N), List));
+            Sound.Update(FixedStepClock.StepSeconds); // after the screen, as SuitShootApp's step
             N++;
         }
 
@@ -113,14 +117,29 @@ public class AppScreensTests
         var game = Assert.IsType<GameScreen>(rig.Screens.Current);
         Assert.Equal(rig.TableFile, game.HighScoreFile);
         Assert.False(game.Game.GAME_Over);
-        Assert.Contains("Stop:happy", rig.Fake.Calls); // :2466
+        // :2466 HP.Stop() is a fade now (decision 3bd9959d): happy is still ramping down, not stopped.
+        Assert.DoesNotContain("Stop:happy", rig.Fake.Calls);
+        Assert.True(rig.Sound.IsFading(SoundTable.Happy));
         Assert.Equal(0, rig.App.QuitCalls);
 
-        // The game's first Update is the next step: it starts git (:1736).
+        // The game's first Update is the next step: it starts git (:1736) at volume 0, fading in, without cutting
+        // happy's fade short.
         int gitPlays = rig.Fake.PlayCount(SoundTable.Git);
+        int gitVolumesBefore = rig.Fake.VolumeLog.Count(v => v.Name == SoundTable.Git);
+        int callsBefore = rig.Fake.Calls.Count;
         rig.Step(Idle);
         Assert.Equal(gitPlays + 1, rig.Fake.PlayCount(SoundTable.Git));
+        Assert.Equal(0f, rig.Fake.VolumeLog.Where(v => v.Name == SoundTable.Git).Skip(gitVolumesBefore).First().Volume);
+        var stepCalls = rig.Fake.Calls.Skip(callsBefore).ToList();
+        Assert.True(stepCalls.IndexOf("SetVolume:git") < stepCalls.IndexOf("Play:git"), string.Join(",", stepCalls));
+        Assert.DoesNotContain("Stop:happy", rig.Fake.Calls);
         Assert.Same(game, rig.Screens.Current);
+
+        // Happy stops once its fade has ended; git reaches its 0.5 target after 1000 ms.
+        for (int i = 0; i < 60; i++) rig.Step(Idle);
+        Assert.Equal(1, rig.Fake.Calls.Count(c => c == "Stop:happy"));
+        Assert.Equal(0f, rig.Fake.Volumes[SoundTable.Happy]);
+        Assert.Equal(SoundTable.GitTargetVolume, rig.Fake.Volumes[SoundTable.Git]);
     }
 
     [Fact]

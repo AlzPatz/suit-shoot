@@ -201,6 +201,9 @@ public class GameScreenTests
 
         screen.Update(new GameStep(Idle, new StepTime(0), list)); // frmSuitShoot.cs:1736
         Assert.Equal(1, fake.PlayCount(SoundTable.Git));
+        // Faded in (decision 3bd9959d): volume 0 is sent before Play, then the ramp takes over.
+        Assert.True(fake.Calls.IndexOf("SetVolume:git") < fake.Calls.IndexOf("Play:git"));
+        Assert.Equal(0f, fake.Volumes[SoundTable.Git]);
 
         for (var n = 1; n <= 10; n++)
         {

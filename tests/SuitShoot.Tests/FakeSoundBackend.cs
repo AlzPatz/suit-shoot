@@ -9,6 +9,9 @@ internal sealed class FakeSoundBackend : ISoundBackend
 
     public Dictionary<string, float> Volumes { get; } = new();
 
+    /// <summary>Every <see cref="SetVolume"/> in call order.</summary>
+    public List<(string Name, float Volume)> VolumeLog { get; } = new();
+
     public Dictionary<string, bool> Loops { get; } = new();
 
     public Dictionary<string, bool> Streams { get; } = new();
@@ -33,6 +36,7 @@ internal sealed class FakeSoundBackend : ISoundBackend
     {
         Calls.Add($"SetVolume:{name}");
         Volumes[name] = volume;
+        VolumeLog.Add((name, volume));
     }
 
     public void SetLoop(string name, bool loop)

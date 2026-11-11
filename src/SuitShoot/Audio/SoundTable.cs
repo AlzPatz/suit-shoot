@@ -23,6 +23,23 @@ public static class SoundTable
     /// <summary>SP: the embedded Test.wav, played once by debug key <c>i</c> (frmSuitShoot.cs:28, :6606).</summary>
     public const string Test = "test";
 
+    // Music fades between screens: a deliberate deviation from 2009's hard cuts (decision 3bd9959d).
+
+    /// <summary>Happy's level once faded in: full, as 2009.</summary>
+    public const float HappyTargetVolume = 1.0f;
+
+    /// <summary>
+    /// Git's level once faded in: 0.5 (about −6 dB). git.wav is about 10 dB louder than happy.wav (RMS −16.4 vs
+    /// −25.9 dB), so this closes most of the jump between the two.
+    /// </summary>
+    public const float GitTargetVolume = 0.5f;
+
+    /// <summary>Fade-out time before a screen's music stops, in ms.</summary>
+    public const float MusicFadeOutMs = 500f;
+
+    /// <summary>Fade-in time of the next screen's music, from 0 to its target, in ms.</summary>
+    public const float MusicFadeInMs = 1000f;
+
     public static readonly IReadOnlyList<SoundEntry> Entries =
     [
         // HP = new SoundPlayer(StartupPath\happy.wav) (frmSuitShoot.cs:29); looped, streamed from disk.

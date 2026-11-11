@@ -36,7 +36,30 @@ public sealed class MusicPlayer(SoundManager sound)
         }
     }
 
-    private void StartAlone(string name)
+    /// <summary>
+    /// Deviation from 2009's hard cut (decision 3bd9959d): fades <paramref name="name"/> from its current volume to 0
+    /// over <paramref name="durationMs"/>; <see cref="SoundManager.Update"/> stops it when the ramp reaches 0.
+    /// <see cref="Playing"/> is cleared at once when it is that sound, so the next sound started does not cut the
+    /// fade short (the two overlap while it runs).
+    /// </summary>
+    public void FadeOutAndStop(string name, float durationMs)
+    {
+        sound.FadeOutAndStop(name, durationMs);
+        if (Playing == name)
+        {
+            Playing = null;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="PlayLooping"/> with a fade in (decision 3bd9959d): stops the current sound, sets
+    /// <paramref name="name"/> to volume 0, starts it, and ramps it to <paramref name="targetVolume"/> over
+    /// <paramref name="durationMs"/>. An unloaded name is ignored and the current sound keeps playing.
+    /// </summary>
+    public void FadeInLooping(string name, float targetVolume, float durationMs) =>
+        StartAlone(name, () => sound.Fade(name, 0f, targetVolume, durationMs));
+
+    private void StartAlone(string name, Action? beforePlay = null)
     {
         if (!sound.IsLoaded(name))
         {
@@ -48,6 +71,7 @@ public sealed class MusicPlayer(SoundManager sound)
             sound.Stop(Playing);
         }
 
+        beforePlay?.Invoke();
         sound.Play(name);
         Playing = name;
     }

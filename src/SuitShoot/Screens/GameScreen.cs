@@ -358,7 +358,8 @@ public sealed class GameScreen : IScreen<GameStep>
         if (GAME_JustStarted) // frmSuitShoot.cs:1733
         {
             //Start Song
-            music?.PlayLooping(SoundTable.Git); // frmSuitShoot.cs:1736
+            // GP.PlayLooping() (frmSuitShoot.cs:1736), faded in from 0 to git's levelled-down target (decision 3bd9959d).
+            music?.FadeInLooping(SoundTable.Git, SoundTable.GitTargetVolume, SoundTable.MusicFadeInMs); // frmSuitShoot.cs:1736
 
             GAME_JustStarted = false; // frmSuitShoot.cs:1738
             // Stage 0 properties (:1740) and ResetGameVariables (:1742) are the freshly built GameModel; the clock

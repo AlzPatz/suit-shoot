@@ -173,6 +173,11 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
   `src/SuitShoot/Game/ExhaustParticle.cs` is raised from 2009's 0.00055 (`frmSuitShoot.cs:7677`) to 0.0015. At full
   speed (270) a centre particle now travels about 77 px instead of about 41 px; idle stays at about 20 px. The 2009
   colours are kept (red→yellow idle, blue→green while thrusting).
+- **Deviation: the music fades between screens, where 2009 cut hard.** On menu Start, happy.wav fades out over 500 ms
+  and then stops (2009: `HP.Stop()`, `frmSuitShoot.cs:2466`); git.wav fades in from 0 over 1000 ms (`:1736`). Back at
+  the title, git.wav fades out over 500 ms and happy.wav fades in over 1000 ms (`:2547`, `:2618`). git.wav is levelled
+  down to volume 0.5 (about −6 dB), as it is about 10 dB louder than happy.wav; happy.wav stays at 1.0
+  (`SoundTable.GitTargetVolume`, `HappyTargetVolume`).
 
 ## Credits and licences
 

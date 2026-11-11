@@ -49,6 +49,8 @@ public class TitleScreenTests
     {
         public FakeSoundBackend Fake { get; } = new();
 
+        public SoundManager Sound { get; }
+
         public MenuStub Menu { get; } = new();
 
         public StepDrawList List { get; } = new();
@@ -65,6 +67,7 @@ public class TitleScreenTests
         public Rig()
         {
             var sound = new SoundManager(Fake);
+            Sound = sound;
             SoundTable.LoadAll(sound, "/any", new StringWriter());
             var rnd = new FastRandom(7);
             Title = new TitleScreen(
@@ -84,6 +87,7 @@ public class TitleScreenTests
         {
             List.Clear();
             Title.Update(new GameStep(input, new StepTime(N), List));
+            Sound.Update(FixedStepClock.StepSeconds); // after the screen, as SuitShootApp's step
             N++;
         }
     }
@@ -250,24 +254,34 @@ public class TitleScreenTests
     }
 
     [Fact]
-    public void Music_GitStoppedOnEnter_HappyStartsOnceOnCase1sFirstPass()
+    public void Music_GitFadedOutFromEnter_HappyFadesInOnceOnCase1sFirstPass()
     {
         var t = Expected.Value;
         var rig = new Rig();
 
-        // Enter: GP.Stop() (frmSuitShoot.cs:2547), before any step.
-        Assert.Contains("Stop:git", rig.Fake.Calls);
+        // Enter: GP.Stop() (frmSuitShoot.cs:2547) became a fade: no hard stop before any step, git ramping to 0.
+        Assert.DoesNotContain("Stop:git", rig.Fake.Calls);
+        Assert.True(rig.Sound.IsFading(SoundTable.Git));
         Assert.DoesNotContain("Play:happy", rig.Fake.Calls);
 
         while (rig.N <= t.S1)
         {
             rig.Step(Idle);
             Assert.Equal(0, rig.Fake.PlayCount(SoundTable.Happy));
+            Assert.InRange(rig.Fake.Calls.Count(c => c == "Stop:git"), 0, 1);
         }
 
-        rig.Step(Idle); // step s1 + 1: case 1's first pass, HP.PlayLooping() (:2618)
+        // The 500 ms fade ended (30 steps of 1/60 s, well inside case -1) with git at 0 and stopped once.
+        Assert.Equal(1, rig.Fake.Calls.Count(c => c == "Stop:git"));
+        Assert.Equal(0f, rig.Fake.Volumes[SoundTable.Git]);
+
+        rig.Step(Idle); // step s1 + 1: case 1's first pass, HP.PlayLooping() (:2618), faded in from 0
         Assert.Equal(t.Happy, rig.N - 1);
         Assert.Equal(1, rig.Fake.PlayCount(SoundTable.Happy));
+        Assert.Equal(0f, rig.Fake.VolumeLog.First(v => v.Name == SoundTable.Happy).Volume);
+        Assert.True(rig.Fake.Calls.IndexOf("SetVolume:happy") < rig.Fake.Calls.IndexOf("Play:happy"));
+        for (int i = 0; i < 60; i++) rig.Step(Idle); // 1000 ms
+        Assert.Equal(SoundTable.HappyTargetVolume, rig.Fake.Volumes[SoundTable.Happy]);
 
         while (rig.ToMenuCalls == 0)
         {

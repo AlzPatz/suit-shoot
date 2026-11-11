@@ -62,6 +62,9 @@ public class GameOverTests
     {
         public FakeSoundBackend Fake { get; } = new();
 
+        /// <summary>Not updated by <see cref="Step"/>; a test advances its fades by hand.</summary>
+        public SoundManager Sound { get; }
+
         public StepDrawList List { get; } = new();
 
         public GameScreen Screen { get; }
@@ -91,6 +94,7 @@ public class GameOverTests
             TableBytesBefore = File.ReadAllBytes(TableFile);
 
             var sound = new SoundManager(Fake);
+            Sound = sound;
             SoundTable.LoadAll(sound, "/any", new StringWriter());
             var music = new MusicPlayer(sound);
             var rnd = new FastRandom(7);
@@ -429,7 +433,15 @@ public class GameOverTests
         Assert.Same(Assert.Single(rig.TitlesMade), title);
         Assert.Empty(rig.GamesMade);
         Assert.Same(title, rig.Screens!.Current);
-        Assert.Equal(gitStops + 1, rig.Fake.Calls.Count(c => c == "Stop:git")); // TitleScreen.Enter (:2547)
+        // TitleScreen.Enter (:2547) fades git out (decision 3bd9959d) instead of stopping it at once; it stops when the
+        // 500 ms ramp (30 updates of 1/60 s) reaches 0.
+        Assert.Equal(gitStops, rig.Fake.Calls.Count(c => c == "Stop:git"));
+        Assert.True(rig.Sound.IsFading(SoundTable.Git));
+        for (int i = 0; i < 29; i++) rig.Sound.Update(FixedStepClock.StepSeconds);
+        Assert.Equal(gitStops, rig.Fake.Calls.Count(c => c == "Stop:git"));
+        rig.Sound.Update(FixedStepClock.StepSeconds);
+        Assert.Equal(gitStops + 1, rig.Fake.Calls.Count(c => c == "Stop:git"));
+        Assert.Equal(0f, rig.Fake.Volumes[SoundTable.Git]);
     }
 
     [Fact]
