@@ -265,8 +265,8 @@ public sealed class SuitShootApp : IApplication, IAppControl
         _layoutStale = true;
         _capture.CreateResources(services);
 
-        // Default size: 300:510 at the largest (possibly fractional) scale filling about 90% of the monitor's usable
-        // height after the title-bar allowance and fitting its width, at least 1x; once, never in a check run. If the
+        // Default size: 300x510 at the largest whole multiple that fits the monitor's usable area after the title-bar
+        // allowance, at least 1x, no cap; once, never in a check run. If the
         // monitor can't be queried the window stays 300x510. Nothing is written to disk.
         if (!_window.CheckMode && !_defaultSizeApplied)
         {

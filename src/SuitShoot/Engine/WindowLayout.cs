@@ -15,12 +15,6 @@ public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int 
     public const int TitleBarAllowance = 64;
 
     /// <summary>
-    /// The share of the usable height (after <see cref="TitleBarAllowance"/>) the default window fills: about 90%, so
-    /// it opens near full-screen with a margin.
-    /// </summary>
-    public const double DefaultHeightFraction = 0.9;
-
-    /// <summary>
     /// The smallest window width a drag can reach, in SDL window units: the game's own 300 px width (1×), so a corner
     /// drag can't collapse the window to nothing.
     /// </summary>
@@ -62,25 +56,23 @@ public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int 
     }
 
     /// <summary>
-    /// The default window scale, possibly fractional: the largest scale of 300×510 whose height is at most
-    /// <see cref="DefaultHeightFraction"/> of a monitor's usable height less <see cref="TitleBarAllowance"/>, and whose
-    /// width fits the usable width; at least 1. No upper cap.
+    /// The default window scale: the largest whole multiple of 300×510 that fits a monitor's usable area, with
+    /// <see cref="TitleBarAllowance"/> taken off the usable height; at least 1. No upper cap (as the runny and yappy
+    /// ports).
     /// </summary>
-    public static double DefaultScale(int usableW, int usableH) =>
-        Math.Max(1.0, Math.Min(
+    public static int DefaultScale(int usableW, int usableH) =>
+        Math.Max(1, (int)Math.Floor(Math.Min(
             usableW / (double)GameWidth,
-            DefaultHeightFraction * (usableH - TitleBarAllowance) / GameHeight));
+            (usableH - TitleBarAllowance) / (double)GameHeight)));
 
     /// <summary>
-    /// The default window size in SDL window units: 300:510 at <see cref="DefaultScale"/>, each side floored so it
-    /// never exceeds the scaled size; at least <see cref="MinWindowWidth"/>×<see cref="MinWindowHeight"/>.
+    /// The default window size in SDL window units: 300×510 times <see cref="DefaultScale"/>, so at least
+    /// <see cref="MinWindowWidth"/>×<see cref="MinWindowHeight"/>.
     /// </summary>
     public static (int W, int H) DefaultWindowSize(int usableW, int usableH)
     {
         var s = DefaultScale(usableW, usableH);
-        return (
-            Math.Max(MinWindowWidth, (int)Math.Floor(GameWidth * s)),
-            Math.Max(MinWindowHeight, (int)Math.Floor(GameHeight * s)));
+        return (GameWidth * s, GameHeight * s);
     }
 
     /// <summary>
