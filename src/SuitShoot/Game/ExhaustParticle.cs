@@ -31,7 +31,11 @@ public class ExhaustParticle // frmSuitShoot.cs:7653
 
     private const double lightcolourdecayfactor = 1.7; // frmSuitShoot.cs:7670
 
-    private const double tailextensionscalefactor = 0.00055; // frmSuitShoot.cs:7677
+    // Deviation from 2009 (decision 3bd9959d): 2009 had 0.00055 (frmSuitShoot.cs:7677), which made a centre particle
+    // travel about 41 px at MaxYSpeed 270 versus about 20 px idle; play-tested, the longer thrust tail was not noticeable.
+    // 0.0015 gives about 77 px at 270 (about 3.9x idle). Idle (shipYspeed 0) is unchanged; colours are still 2009's.
+    // See README "Porting notes".
+    private const double tailextensionscalefactor = 0.0015; // frmSuitShoot.cs:7677 (2009: 0.00055)
 
     // Static as in 2009: every constructor overwrites it with its maxd (frmSuitShoot.cs:7702).
     private static double MaxDistance; // frmSuitShoot.cs:7679

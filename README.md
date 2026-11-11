@@ -169,6 +169,10 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
   validation code then divided by zero), and Backspace at a full 9-character name removed two characters.
 - Esc in play destroys every suit, as in 2009, and in borderless fullscreen the same press also leaves fullscreen.
 - 2009 quirk, kept: a score that would only take 10th place does not make the table (the position must be below 10).
+- **Deviation: the engine exhaust is clearly longer under thrust.** `tailextensionscalefactor` in
+  `src/SuitShoot/Game/ExhaustParticle.cs` is raised from 2009's 0.00055 (`frmSuitShoot.cs:7677`) to 0.0015. At full
+  speed (270) a centre particle now travels about 77 px instead of about 41 px; idle stays at about 20 px. The 2009
+  colours are kept (red→yellow idle, blue→green while thrusting).
 
 ## Credits and licences
 

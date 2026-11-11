@@ -139,7 +139,8 @@ public class ParticleTests
             bluecolour = 255.0; // :7726
             greencolour = (r.NextDouble() * (255.0 - minSecondColour)) + minSecondColour; // :7727
         }
-        double yspeed = (0.14 - ((1.0 * distance) * ((0.14 - 0.02) / MaxDistance))) + (shipYspeed * 0.00055); // :7730
+        // :7730, with the port's tailextensionscalefactor 0.0015 (2009: 0.00055, see README "Porting notes").
+        double yspeed = (0.14 - ((1.0 * distance) * ((0.14 - 0.02) / MaxDistance))) + (shipYspeed * 0.0015);
         double decayspeed = 1.8 + ((1.0 * distance) * ((3.6 - 1.8) / MaxDistance)); // :7731
 
         Assert.True(e.Alive);
@@ -192,6 +193,69 @@ public class ParticleTests
         }
 
         Assert.False(e.Alive);
+    }
+
+    /// <summary>
+    /// Steps a centre particle (distance 0, maxd 6) with StepTime from step 0 until it dies and returns its y travel
+    /// (final YPosition minus the spawn y) and the ms it moved for. The spawn is high on the screen (y 120), so the
+    /// particle dies of colour decay, not by leaving the play area (GAMEHEIGHT + 10).
+    /// </summary>
+    private static (double Travel, int MovedMs) ExhaustCentreTravel(double shipYspeed, bool thrust)
+    {
+        const double shipY = 100.0;
+        var e = new ExhaustParticle(150, shipY, 1, 0, shipYspeed, ShipRestSpeed, thrust, exhaustwidth, new FastRandom(42));
+        double spawnY = e.YPosition;
+        Assert.Equal(shipY + 20, spawnY); // :7710
+
+        int movedMs = 0;
+        int n = 0;
+        for (; n < 40 && e.Alive; n++)
+        {
+            var t = new StepTime(n);
+            double yBefore = e.YPosition;
+            e.Update(t, 150.0);
+            if (e.YPosition != yBefore) movedMs += t.Ms;
+        }
+
+        Assert.False(e.Alive);
+        Assert.True(e.YPosition <= GAMEHEIGHT + 10, "died of colour decay, not off-screen");
+        return (e.YPosition - spawnY, movedMs);
+    }
+
+    [Fact]
+    public void ExhaustParticle_ThrustTail_IsClearlyLongerThanIdle()
+    {
+        var idle = ExhaustCentreTravel(0.0, thrust: false);
+        var full = ExhaustCentreTravel(MaxYSpeed, thrust: true); // MaxYSpeed 270
+
+        // 0.0015 gives (0.14 + 270 * 0.0015) / 0.14, about 3.9x (both live the same ms: 255 / 1.8 per ms on red or blue).
+        // 2009's 0.00055 gave about 2.06x, below the 3.0x floor.
+        Assert.Equal(idle.MovedMs, full.MovedMs);
+        Assert.True(idle.Travel > 0.0);
+        double ratio = full.Travel / idle.Travel;
+        Assert.InRange(ratio, 3.0, 4.5);
+    }
+
+    [Fact]
+    public void ExhaustParticle_IdleTail_IsThe2009Length()
+    {
+        var idle = ExhaustCentreTravel(0.0, thrust: false);
+
+        // 2009 :7730 with tailextensionscalefactor 0.00055 at shipYspeed 0, over the same moved ms.
+        double travel2009 = ((0.14 - (0.0 * ((0.14 - 0.02) / exhaustwidth))) + (0.0 * 0.00055)) * idle.MovedMs;
+        Assert.InRange(idle.Travel, travel2009 - 1.0, travel2009 + 1.0);
+    }
+
+    [Fact]
+    public void ExhaustParticle_StartColours_AreThe2009Colours()
+    {
+        var idle = new ExhaustParticle(150, 100.0, 1, 0, 0.0, ShipRestSpeed, false, exhaustwidth, new FastRandom(3));
+        Assert.Equal(255.0, idle.redcolour); // :7719
+        Assert.Equal(0.0, idle.bluecolour); // :7718
+
+        var thrusting = new ExhaustParticle(150, 100.0, 1, 0, MaxYSpeed, ShipRestSpeed, true, exhaustwidth, new FastRandom(3));
+        Assert.Equal(0.0, thrusting.redcolour); // :7725
+        Assert.Equal(255.0, thrusting.bluecolour); // :7726
     }
 
     // ---- DustBit (frmSuitShoot.cs:7431-7477) ------------------------------------------------------------------------
