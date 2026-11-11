@@ -48,32 +48,61 @@ public class PlayerModelTests
     }
 
     [Fact]
-    public void RightHeld30Steps_MatchesTheInputFormula()
+    public void Walls_AreTheEdgesOfThePlayArea_Not2009s21And272()
+    {
+        // Deviation (decision 2026-11-11): 2009 walled the centre at (ShipWidth / 2) + 1 and
+        // (GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2) (frmSuitShoot.cs:6455-6462).
+        Assert.Equal(21, (ShipWidth / 2) + 1);
+        Assert.Equal(272, (GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2));
+        Assert.Equal(0, PlayerXMinimum);
+        Assert.Equal(300, PlayerXMaximum);
+    }
+
+    /// <summary>
+    /// Holding Left or Right from the centre for 120 steps (2 s): the ship's centre reaches the wall (0 or 300) exactly,
+    /// never passes it, and each wall hit halves and reverses PlayerXSpeed (:6458, :6463), step for step against a
+    /// mirror of :6435-6463 with the deviated walls.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ArrowHeld_ReachesTheWall_NeverPassesIt_AndEachWallHalvesAndReversesSpeed(bool right)
     {
         var m = Model();
         double x = 1.0 * (GAMEWIDTH / 2), v = 0;
         Assert.Equal(x, m.PlayerX);
         Assert.Equal(v, m.PlayerXSpeed);
-        var wallHit = false;
+        var wall = right ? 300.0 : 0.0;
+        var wallHits = 0;
 
-        for (var n = 0; n < 30; n++)
+        for (var n = 0; n < 120; n++)
         {
-            m.Step(Input(right: true), new StepTime(n));
+            m.Step(Input(right: right, left: !right), new StepTime(n));
 
-            v += (PlayerXAcceleration * StepTime.Seconds); // :6435
+            if (right) v += (PlayerXAcceleration * StepTime.Seconds); // :6435
+            else v -= (PlayerXAcceleration * StepTime.Seconds); // :6436
             x += (v * StepTime.Seconds); // :6441
             if (v < 0) { if (v < -HorizontalMaxSpeed) v = -HorizontalMaxSpeed; } // :6444-6446
             else { if (v > HorizontalMaxSpeed) v = HorizontalMaxSpeed; } // :6450
-            if (x < ((ShipWidth / 2) + 1)) { x = (ShipWidth / 2) + 1; v = -v / 2; } // :6455-6458
-            if (x > ((GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2))) { x = ((GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2)); v = -v / 2; wallHit = true; } // :6460-6463
+            var capped = v;
+            var hit = false;
+            if (x < 0) { x = 0; v = -v / 2; hit = true; } // :6455-6458, wall 0 (2009: 21)
+            if (x > GAMEWIDTH) { x = GAMEWIDTH; v = -v / 2; hit = true; } // :6460-6463, wall 300 (2009: 272)
 
             Assert.Equal(x, m.PlayerX);
             Assert.Equal(v, m.PlayerXSpeed);
-            Assert.True(m.PlayerXSpeed <= HorizontalMaxSpeed, $"step {n}: speed {m.PlayerXSpeed}");
+            Assert.InRange(m.PlayerX, 0.0, 300.0);
+            if (hit)
+            {
+                wallHits++;
+                Assert.Equal(wall, m.PlayerX);
+                Assert.Equal(-capped / 2, m.PlayerXSpeed); // smash to a stop: halved and reversed
+                Assert.Equal(right ? -1 : 1, Math.Sign(m.PlayerXSpeed));
+            }
         }
 
-        // The run reaches the right wall (272), so the wall lines were exercised by the mirror.
-        Assert.True(wallHit);
+        // From 150 the first hit comes after about 34 steps, then the ship bounces back to the wall again.
+        Assert.True(wallHits >= 2, $"wall hits {wallHits}");
     }
 
     [Theory]
@@ -333,12 +362,19 @@ public class PlayerModelTests
         var m = Model();
         m.Step(Input(mouseMoved: true, mouseX: 200), new StepTime(0));
         Assert.Equal(200.0, m.PlayerX);
+        // Walls 0 and 300 (decision 2026-11-11; 2009 clamped these to 272 and 21, :6457, :6462).
         m.Step(Input(mouseMoved: true, mouseX: 290), new StepTime(1));
-        Assert.Equal((double)((GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2)), m.PlayerX); // :6462
-        Assert.Equal(272.0, m.PlayerX);
+        Assert.Equal(290.0, m.PlayerX);
         m.Step(Input(mouseMoved: true, mouseX: 10), new StepTime(2));
-        Assert.Equal((double)((ShipWidth / 2) + 1), m.PlayerX); // :6457
-        Assert.Equal(21.0, m.PlayerX);
+        Assert.Equal(10.0, m.PlayerX);
+        m.Step(Input(mouseMoved: true, mouseX: 300), new StepTime(3));
+        Assert.Equal(300.0, m.PlayerX);
+        m.Step(Input(mouseMoved: true, mouseX: 0), new StepTime(4));
+        Assert.Equal(0.0, m.PlayerX);
+        m.Step(Input(mouseMoved: true, mouseX: 310), new StepTime(5));
+        Assert.Equal(300.0, m.PlayerX); // :6462
+        m.Step(Input(mouseMoved: true, mouseX: -10), new StepTime(6));
+        Assert.Equal(0.0, m.PlayerX); // :6457
     }
 
     [Fact]

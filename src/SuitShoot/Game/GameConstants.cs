@@ -29,7 +29,14 @@ public static class GameConstants
     public const int ShipDistanceFromBottom = 0; // frmSuitShoot.cs:59
     public const double maxDistanceMoveForward = 22; // frmSuitShoot.cs:60
 
-    public const int FormEdgeBar = 8; // frmSuitShoot.cs:63
+    public const int FormEdgeBar = 8; // frmSuitShoot.cs:63 (2009 read it only in the right wall, :6460-6462; the port's walls no longer do)
+
+    // The ship's centre walls. Deliberate deviation (operator decision 2026-11-11, README "Porting notes"): the centre
+    // reaches the play area's edges so suits spawned at rnd(5, 295) can be shot. 2009 walled it at
+    // (ShipWidth / 2) + 1 = 21 (frmSuitShoot.cs:6455-6457) and (GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2) = 272 (:6460-6462).
+    public const int PlayerXMinimum = 0; // 2009: 21 (frmSuitShoot.cs:6455-6457)
+    public const int PlayerXMaximum = GAMEWIDTH; // 300; 2009: 272 (frmSuitShoot.cs:6460-6462)
+
     public const int EnemeySpawnEdges = 5; // frmSuitShoot.cs:64 Sets how far from each side of level enemies can spawn
 
     // ---- Max number of enemies and bullets ---------------------------------------------------------------------------

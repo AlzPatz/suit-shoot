@@ -312,7 +312,16 @@ public sealed class GameScreen : IScreen<GameStep>
         MouseLeft: s.LeftHeld || s.LeftPressed,
         MouseRight: s.RightHeld || s.RightPressed,
         MouseMoved: s.MouseOverWindow && previousMouse is { } p && s.MousePosition != p,
-        MouseX: s.MousePosition.X);
+        MouseX: RightEdgeToWall(s.MousePosition.X));
+
+    /// <summary>
+    /// Deviation (decision 2026-11-11, README "Porting notes"): the letterbox maps window pixel columns to game x
+    /// (px − X)·300/W, so the viewport's last column maps to 300 − 300/W, in [299, 300) for every W ≥ 300 (the smallest
+    /// window is 1×), and x 300 itself is never over the game. That last column is the right wall
+    /// (<see cref="PlayerXMaximum"/>), so the mouse moves the ship's centre as far as the keys can. The left column
+    /// already maps to 0 exactly. Other x pass through unchanged.
+    /// </summary>
+    internal static double RightEdgeToWall(double x) => x >= GAMEWIDTH - 1 ? PlayerXMaximum : x;
 
     /// <summary>One pass of GameLoop's GAME branch (frmSuitShoot.cs:1731-2069), in the 2009 order.</summary>
     public void Update(GameStep step)

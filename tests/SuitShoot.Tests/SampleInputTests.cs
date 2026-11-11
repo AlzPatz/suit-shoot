@@ -435,9 +435,10 @@ public class SampleInputTests
     /// Steps a screen as the app does: each step samples the fake once (<see cref="SuitShootApp.SampleInput"/>), the
     /// latch takes that frame and the step consumes it.
     /// </summary>
-    private sealed class RealPath(Flow.IScreen<GameStep> screen)
+    private sealed class RealPath(Flow.IScreen<GameStep> screen, WindowLayout? layout = null)
     {
         private readonly StepInput _latch = new();
+        private readonly WindowLayout _layout = layout ?? Identity;
 
         public (IInput Input, FakeInput Fake) Keys { get; } = FakeInput.Create();
 
@@ -447,7 +448,7 @@ public class SampleInputTests
 
         public void Step()
         {
-            _latch.Frame(SuitShootApp.SampleInput(Keys.Input, Identity));
+            _latch.Frame(SuitShootApp.SampleInput(Keys.Input, _layout));
             List.Clear();
             screen.Update(new GameStep(_latch.Consume(N + 1), new StepTime(N), List));
             N++;
@@ -632,6 +633,58 @@ public class SampleInputTests
         // (SINGLE, :6538); held, the next steps do (frmSuitShoot.cs:6354, :6467).
         for (int i = 0; i < 4; i++) path.Step();
         Assert.True(game.Game.Pools.PlayerBullets.Count > 0);
+    }
+
+    /// <summary>
+    /// The mouse reaches both walls through the letterbox (deviation, decision 2026-11-11). In a 1920×1080 window the
+    /// viewport is x 642..1276 (W 635): the left column 642 maps to game x 0 exactly; the right column 1276 maps to
+    /// 634·300/635 = 299.53 (x 300 itself is past the viewport), which <see cref="GameScreen.RightEdgeToWall"/> takes to
+    /// the wall, 300. The bars either side (641, 1277) are not over the window, so they don't move the ship.
+    /// </summary>
+    [Fact]
+    public void Game_MouseAtLetterboxEdges_PutsTheShipCentreOnBothWalls()
+    {
+        var layout = WindowLayout.Fit(1920, 1080);
+        Assert.Equal(642, layout.X);
+        Assert.Equal(635, layout.W);
+        var game = MakeGame(Path.Combine(Path.GetTempPath(), "suitshoot-unused-" + Guid.NewGuid().ToString("N"), "HScore.ppp"));
+        var path = new RealPath(game, layout);
+        var fake = path.Keys.Fake;
+        fake.OverWindow = true;
+
+        fake.Position = new Vector2(960f, 540f);
+        path.Step(); // the first position is not a MouseMove (frmSuitShoot.cs:6761)
+        Assert.Equal(150.0, game.Game.Player.PlayerX);
+
+        fake.Position = new Vector2(layout.X, 540f);
+        path.Step();
+        Assert.Equal(0.0, game.Game.Player.PlayerX); // frmSuitShoot.cs:6763, wall 0 (2009: 21)
+
+        fake.Position = new Vector2(layout.X - 1, 540f); // left bar
+        path.Step();
+        Assert.Equal(0.0, game.Game.Player.PlayerX);
+
+        fake.Position = new Vector2(layout.X + layout.W - 1, 540f);
+        var right = SuitShootApp.SampleInput(path.Keys.Input, layout);
+        Assert.True(right.MouseOverWindow);
+        Assert.InRange(right.MousePosition.X, 299f, 300f);
+        path.Step();
+        Assert.Equal(300.0, game.Game.Player.PlayerX); // wall 300 (2009: 272)
+
+        fake.Position = new Vector2(layout.X + layout.W, 540f); // right bar
+        Assert.False(SuitShootApp.SampleInput(path.Keys.Input, layout).MouseOverWindow);
+        path.Step();
+        Assert.Equal(300.0, game.Game.Player.PlayerX);
+    }
+
+    [Fact]
+    public void RightEdgeToWall_OnlyTheLastGamePixelSnapsTo300()
+    {
+        Assert.Equal(0.0, GameScreen.RightEdgeToWall(0));
+        Assert.Equal(150.0, GameScreen.RightEdgeToWall(150));
+        Assert.Equal(298.5, GameScreen.RightEdgeToWall(298.5));
+        Assert.Equal(300.0, GameScreen.RightEdgeToWall(299)); // 1×: the last pixel column
+        Assert.Equal(300.0, GameScreen.RightEdgeToWall(299.527));
     }
 
     [Fact]

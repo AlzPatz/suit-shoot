@@ -184,6 +184,11 @@ also sets the 2009 `boolMoveLevel` flag, which 2009 never read, so nothing more 
   the title, git.wav fades out over 500 ms and happy.wav fades in over 1000 ms (`:2547`, `:2618`). git.wav is levelled
   down to volume 0.5 (about −6 dB), as it is about 10 dB louder than happy.wav; happy.wav stays at 1.0
   (`SoundTable.GitTargetVolume`, `HappyTargetVolume`).
+- **Deviation: the ship's centre reaches x 0..300** (2009 walled it at 21..272, `frmSuitShoot.cs:6455-6463`), so
+  suits spawned near the edges (`rnd(5, 295)`) can be shot (decision 2026-11-11). The wall bounce (`−PlayerXSpeed/2`)
+  is kept, and the ship draws half off-screen at a wall. The mouse reaches both walls: the letterbox's left column maps
+  to 0, and its right column (game x 299..300, as x 300 itself is past the picture) is taken as 300
+  (`PlayerXMinimum`/`PlayerXMaximum` in `GameConstants`, `GameScreen.RightEdgeToWall`).
 
 ## Credits and licences
 

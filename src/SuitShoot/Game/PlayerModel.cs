@@ -221,15 +221,17 @@ public sealed class PlayerModel
                 if (PlayerXSpeed > HorizontalMaxSpeed) PlayerXSpeed = HorizontalMaxSpeed; // frmSuitShoot.cs:6450
             }
 
-            //Make Sure not moving to far (int division: ShipWidth / 2 = 20, so the walls are 21 and 272)
-            if (PlayerX < ((ShipWidth / 2) + 1)) // frmSuitShoot.cs:6455
+            //Make Sure not moving to far
+            // Deviation (decision 2026-11-11): the centre's walls are 0 and GAMEWIDTH (300); 2009 used 21 and 272
+            // ((ShipWidth / 2) + 1 and (GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2)). The bounce is 2009's.
+            if (PlayerX < PlayerXMinimum) // frmSuitShoot.cs:6455 (2009: < 21)
             {
-                PlayerX = (ShipWidth / 2) + 1; //One is for the integer rounding // frmSuitShoot.cs:6457
+                PlayerX = PlayerXMinimum; // frmSuitShoot.cs:6457 (2009: 21)
                 PlayerXSpeed = -PlayerXSpeed / 2; //Smash to a stop at the wall // frmSuitShoot.cs:6458
             }
-            if (PlayerX > ((GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2))) // frmSuitShoot.cs:6460
+            if (PlayerX > PlayerXMaximum) // frmSuitShoot.cs:6460 (2009: > 272)
             {
-                PlayerX = ((GAMEWIDTH - FormEdgeBar) - (ShipWidth / 2)); // frmSuitShoot.cs:6462
+                PlayerX = PlayerXMaximum; // frmSuitShoot.cs:6462 (2009: 272)
                 PlayerXSpeed = -PlayerXSpeed / 2; //Smash to a stop at the wall // frmSuitShoot.cs:6463
             }
 

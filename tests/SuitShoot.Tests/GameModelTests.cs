@@ -65,6 +65,56 @@ public class GameModelTests
         Assert.True(m.Pools.PlayerBullets[0]!.Alive); // YELLOW keeps HitsLeft 10 (:3317-3319)
     }
 
+    // ---- Edge suits (deviation, decision 2026-11-11: the ship's centre walls are 0 and 300, not 21 and 272) ----------
+
+    private static InputState Arrow(bool right, bool fire) => new(!right, right, false, fire, false, false, false, false, 0);
+
+    /// <summary>
+    /// A suit at the spawn range's edges (rnd(5, 295), EnemeySpawnEdges) is hit by the one SINGLE-gun bullet fired on
+    /// the step the held arrow pushes the ship into the nearest wall. 2009's walls (21, 272) left these out of reach:
+    /// a bullet from x 21 spans 18..24, a suit at 5 spans −4..14.
+    /// </summary>
+    [Theory]
+    [InlineData(5, false, 0.0)]
+    [InlineData(295, true, 300.0)]
+    public void EdgeSuit_IsHitByOneSingleBullet_FromTheShipAgainstTheNearestWall(int suitX, bool right, double wall)
+    {
+        // The wall step from a probe twin with the same seed: Fire does not change the ship's X before the clamp.
+        var probe = New(21, NoSpawn());
+        var wallStep = -1;
+        for (var n = 0; n < 200 && wallStep < 0; n++)
+        {
+            probe.Step(new StepTime(n), Arrow(right, fire: false));
+            Assert.InRange(probe.Player.PlayerX, 0.0, 300.0);
+            if (probe.Player.PlayerX == wall) wallStep = n;
+        }
+        Assert.True(wallStep > 0, "the ship never reached the wall");
+
+        var stages = NoSpawn();
+        var m = New(21, stages);
+        Assert.Equal(GunType.SINGLE, m.Player.playerGunType);
+        var suit = new NastySuit(DIAMONDS, suitX, 100, 0, 0, stages[0], false, new FastRandom(12));
+        Assert.True(m.Pools.Enemies.Add(suit));
+
+        var n2 = 0;
+        for (; n2 < wallStep; n2++) m.Step(new StepTime(n2), Arrow(right, fire: false));
+        m.Step(new StepTime(n2++), Arrow(right, fire: true)); // fire on the wall step only
+        Assert.Equal(wall, m.Player.PlayerX);
+        Assert.Equal(1, m.Pools.PlayerBullets.Count);
+        var bullet = m.Pools.PlayerBullets[0]!;
+        Assert.Equal(wall, bullet.XPosition); // fired from the ship's centre (:6549)
+
+        var killedOn = -1;
+        for (var i = 0; i < 120 && killedOn < 0; i++, n2++)
+        {
+            m.Step(new StepTime(n2), Idle);
+            if (!suit.ISALIVE) killedOn = i;
+        }
+        Assert.True(killedOn >= 0, "the edge suit was never hit");
+        Assert.Equal(1, m.TotalEnemiesKilledThisRound);
+        Assert.Equal(DIAMONDSCORE, m.PlayerScore);
+    }
+
     // ---- Distance and the stage change (frmSuitShoot.cs:1997, :2000-2001, :3057) ------------------------------------
 
     private static int Pseudo(int distance)
