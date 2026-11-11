@@ -41,9 +41,11 @@ public sealed class Yak2DSpriteRenderer
 
     /// <summary>
     /// Loads each font's page png as texture "fonts/&lt;name&gt;_0" (<see cref="GameFonts.PageYakName"/>; the csproj
-    /// links the pages to assets/images/fonts/), after checking its IHDR is 256×256 (<see cref="BitmapFont.PageSize"/>).
-    /// <b>Point</b> sampled with no mipmaps: the fonts asset's index.md "Point sampling" rule, not the playbook's
-    /// POT → linear + mips rule, which would blur 7–11 px text.
+    /// links the pages to assets/images/fonts/), after checking its IHDR is square with the side its .fnt declares
+    /// (<see cref="BitmapFont.PageSide"/>, <c>common scaleW</c>: 256 for the game-size sets, 256–1024 for the
+    /// <c>_x&lt;K&gt;</c> window-resolution sets). Every page is <b>point</b> sampled with no mipmaps: the fonts
+    /// asset's index.md "Point sampling" rule, not the playbook's POT → linear + mips rule, which would blur 7–11 px
+    /// text; the window-resolution sets are drawn at one texel per scene pixel, where point and linear agree.
     /// </summary>
     public void LoadFontPages(ISurfaces surfaces, IReadOnlyDictionary<string, BitmapFont> fonts)
     {
@@ -53,10 +55,10 @@ public sealed class Yak2DSpriteRenderer
                 AppContext.BaseDirectory,
                 GameFonts.PageRelativePath(font.Name).Replace('/', Path.DirectorySeparatorChar));
             var (width, height) = PngHeader.ReadSize(pngPath);
-            if (width != (int)BitmapFont.PageSize || height != (int)BitmapFont.PageSize)
+            if (width != (int)font.PageSide || height != (int)font.PageSide)
             {
                 throw new InvalidDataException(
-                    $"{font.PageTextureName(0)}.png is {width}x{height}, a font page is {BitmapFont.PageSize}x{BitmapFont.PageSize}");
+                    $"{font.PageTextureName(0)}.png is {width}x{height}, its .fnt says {font.PageSide}x{font.PageSide}");
             }
 
             var name = GameFonts.PageYakName(font);

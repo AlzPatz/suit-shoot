@@ -37,10 +37,27 @@ public class WindowLayoutTests
 
         Assert.Equal((x, y, w, h, n), (layout.X, layout.Y, layout.W, layout.H, layout.N));
         Assert.Equal((windowW, windowH), (layout.WindowWidth, layout.WindowHeight));
-        Assert.Equal(300 * n, layout.IntermediateWidth);
-        Assert.Equal(510 * n, layout.IntermediateHeight);
+        Assert.Equal(300 * layout.TextScale, layout.SceneWidth);
+        Assert.Equal(510 * layout.TextScale, layout.SceneHeight);
         // N = max(1, floor(min(w/300, h/510))).
         Assert.Equal(Math.Max(1, (int)Math.Floor(Math.Min(windowW / 300.0, windowH / 510.0))), layout.N);
+    }
+
+    [Theory]
+    // The ticket's table: K = clamp(ceil(min(W/300, H/510) − 0.001), 1, 6) of the letterbox viewport.
+    [InlineData(300, 510, 1)]
+    [InlineData(900, 1530, 3)]
+    [InlineData(1000, 1700, 4)]
+    [InlineData(2880, 1800, 4)]
+    [InlineData(3840, 2160, 5)]
+    [InlineData(6000, 4000, 6)]
+    public void Fit_TextScale_IsCeilOfTheLetterboxScale_CappedAt6(int windowW, int windowH, int k)
+    {
+        var layout = WindowLayout.Fit(windowW, windowH);
+
+        Assert.Equal(k, layout.TextScale);
+        Assert.Equal((300 * k, 510 * k), (layout.SceneWidth, layout.SceneHeight));
+        Assert.Equal(6, WindowLayout.MaxTextScale);
     }
 
     [Theory]
@@ -53,6 +70,7 @@ public class WindowLayoutTests
         Assert.True(layout.W >= 1, $"W = {layout.W}");
         Assert.True(layout.H >= 1, $"H = {layout.H}");
         Assert.Equal(1, layout.N);
+        Assert.Equal(1, layout.TextScale);
     }
 
     [Theory]

@@ -85,11 +85,11 @@ public class WindowStateTests
     }
 
     [Fact]
-    public void AppSource_NeverNamesExclusiveFullscreen_AndCapturesOffscreen()
+    public void AppSource_NeverNamesExclusiveFullscreen_AndCapturesTheScene()
     {
         var text = File.ReadAllText(Path.Combine(RepoRoot.Find(), "src", "SuitShoot", "SuitShootApp.cs"));
 
         Assert.False(Regex.IsMatch(text, @"DisplayState\.FullScreen\b"), "SuitShootApp.cs names DisplayState.FullScreen");
-        Assert.Contains("_capture.Rendering(queue, _offscreen)", text);
+        Assert.Contains("_capture.Rendering(queue, _scene)", text);
     }
 }

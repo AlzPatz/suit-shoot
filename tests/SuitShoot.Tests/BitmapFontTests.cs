@@ -5,25 +5,45 @@ using SuitShoot.Graphics;
 namespace SuitShoot.Tests;
 
 /// <summary>
-/// The eight baked .fnt files of the fonts asset (suit-shoot-fonts) parse as its index.md "Format" says: 95 chars
-/// (ASCII 32–126), one page, the '#' fallback, sizes equal to <c>info size=</c>.
+/// The 48 baked .fnt files of the fonts asset (suit-shoot-fonts v2: eight game-size sets and their _x2.._x6
+/// window-resolution sets) parse as its index.md "Format" says: 95 chars (ASCII 32–126), one page, the '#' fallback,
+/// sizes equal to <c>info size=</c>, and the page side read from <c>common scaleW</c>.
 /// </summary>
 public class BitmapFontTests
 {
     internal static readonly IReadOnlyDictionary<string, BitmapFont> Fonts = GameFonts.Load(AppContext.BaseDirectory);
+
+    /// <summary>Every font file name: the eight of <see cref="GameFonts.All"/> and each one's _x2.._x6.</summary>
+    internal static IEnumerable<string> AllNames()
+    {
+        foreach (var (name, _) in GameFonts.All)
+        {
+            yield return name;
+            for (var k = 2; k <= 6; k++)
+            {
+                yield return GameFonts.ScaledName(name, k);
+            }
+        }
+    }
 
     public static TheoryData<string> Names
     {
         get
         {
             var data = new TheoryData<string>();
-            foreach (var (name, _) in GameFonts.All)
+            foreach (var name in AllNames())
             {
                 data.Add(name);
             }
 
             return data;
         }
+    }
+
+    [Fact]
+    public void Names_AreTheFortyEightFiles()
+    {
+        Assert.Equal(48, AllNames().Distinct().Count());
     }
 
     [Theory]
@@ -76,6 +96,7 @@ public class BitmapFontTests
 
         Assert.Equal(2, font.Glyphs.Count);
         Assert.Equal(1, font.PageCount);
+        Assert.Equal(256f, font.PageSide);
         Assert.Equal(new Glyph(65, 128, 64, 9, 7, 1, 2, 9, 0), font.Glyphs[65]);
         Assert.Equal(0.5f, font.Glyphs[65].U0);
         Assert.Equal(0.25f, font.Glyphs[65].V0);
@@ -83,6 +104,39 @@ public class BitmapFontTests
         Assert.Equal(71f / 256f, font.Glyphs[65].V1);
         // Kerning is ignored: "AA" is the plain sum of advances.
         Assert.Equal(18, font.MeasureString("AA"));
+    }
+
+    [Fact]
+    public void Parse_ReadsScaleW_AsThePageSide()
+    {
+        const string text =
+            "info face=\"T\" size=36\n" +
+            "common lineHeight=41 base=33 scaleW=512 scaleH=512 pages=1\n" +
+            "page id=0 file=\"t_0.png\"\n" +
+            "chars count=2\n" +
+            "char id=35 x=10 y=1 width=5 height=6 xoffset=0 yoffset=3 xadvance=5 page=0 chnl=15\n" +
+            "char id=65 x=128 y=64 width=9 height=7 xoffset=1 yoffset=2 xadvance=9 page=0 chnl=15\n";
+
+        var font = BitmapFont.Parse("t", 36f, text);
+
+        Assert.Equal(512f, font.PageSide);
+        Assert.Equal(512f, font.Glyphs[65].PageSide);
+        Assert.Equal(128f / 512f, font.Glyphs[65].U0);
+        Assert.Equal(64f / 512f, font.Glyphs[65].V0);
+        Assert.Equal((128 + 9) / 512f, font.Glyphs[65].U1);
+        Assert.Equal((64 + 7) / 512f, font.Glyphs[65].V1);
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void EveryFile_PageSide_IsItsCommonScaleW(string name)
+    {
+        var text = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, GameFonts.FntRelativePath(name).Replace('/', Path.DirectorySeparatorChar)));
+        var scaleW = Regex.Match(text, "^common\\b[^\\n]*?\\bscaleW=(\\d+)", RegexOptions.Multiline);
+        Assert.True(scaleW.Success, $"{name} has no common scaleW=");
+
+        Assert.Equal(float.Parse(scaleW.Groups[1].Value, CultureInfo.InvariantCulture), Fonts[name].PageSide);
     }
 
     [Fact]

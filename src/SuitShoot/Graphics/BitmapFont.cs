@@ -4,8 +4,9 @@ using System.Globalization;
 namespace SuitShoot.Graphics;
 
 /// <summary>
-/// One BMFont character. Pixel values are as in the .fnt file; UVs are pixel / page size, top-left origin (yak2d is
-/// top-left, so nothing is flipped). The fonts asset's index.md "Format": <c>yoffset</c> is measured from the line top.
+/// One BMFont character. Pixel values are as in the .fnt file; UVs are pixel / <paramref name="PageSide"/> (the
+/// file's <c>common scaleW</c>), top-left origin (yak2d is top-left, so nothing is flipped). The fonts asset's
+/// index.md "Format": <c>yoffset</c> is measured from the line top.
 /// </summary>
 public sealed record Glyph(
     int Id,
@@ -16,12 +17,13 @@ public sealed record Glyph(
     int XOffset,
     int YOffset,
     int XAdvance,
-    int Page)
+    int Page,
+    float PageSide = BitmapFont.PageSize)
 {
-    public float U0 => X / BitmapFont.PageSize;
-    public float V0 => Y / BitmapFont.PageSize;
-    public float U1 => (X + Width) / BitmapFont.PageSize;
-    public float V1 => (Y + Height) / BitmapFont.PageSize;
+    public float U0 => X / PageSide;
+    public float V0 => Y / PageSide;
+    public float U1 => (X + Width) / PageSide;
+    public float V1 => (Y + Height) / PageSide;
 }
 
 /// <summary>
@@ -29,7 +31,11 @@ public sealed record Glyph(
 /// </summary>
 public sealed class BitmapFont
 {
-    /// <summary>Page width and height in pixels (index.md "Format": <c>common scaleW=scaleH=256</c>).</summary>
+    /// <summary>
+    /// The page side of the game-size sets (index.md "Format": <c>common scaleW=scaleH=256</c>), and the default when a
+    /// file has no <c>scaleW</c>. The window-resolution sets <c>&lt;name&gt;_x&lt;K&gt;</c> have 256–1024 px pages, so
+    /// <see cref="Parse"/> reads <c>scaleW</c> per file into <see cref="PageSide"/>.
+    /// </summary>
     public const float PageSize = 256f;
 
     /// <summary>Code point of the glyph drawn for characters the font lacks (index.md "Fallback": '#', id 35).</summary>
@@ -65,6 +71,9 @@ public sealed class BitmapFont
     /// <summary>Number of page textures: the "page id=" lines before "chars count=".</summary>
     public int PageCount { get; private init; }
 
+    /// <summary>The page's width and height in pixels: the file's <c>common scaleW</c> (pages are square).</summary>
+    public float PageSide { get; private init; } = PageSize;
+
     public bool TryGetGlyph(char c, [MaybeNullWhen(false)] out Glyph glyph) => _glyphs.TryGetValue(c, out glyph);
 
     /// <summary>
@@ -92,7 +101,8 @@ public sealed class BitmapFont
 
     /// <summary>
     /// Parses BMFont text (index.md "Format"): everything up to the line containing "chars count=" is ignored (except
-    /// that "page " lines are counted), then each "char " line is split on spaces and the id, x, y, width, height,
+    /// that "page " lines are counted and the "common " line's <c>scaleW</c> is the page side, 256 if absent), then
+    /// each "char " line is split on spaces and the id, x, y, width, height,
     /// xoffset, yoffset, xadvance and page tokens are read. Tolerates CRLF and runs of spaces; lineHeight, base and
     /// kerning lines are ignored (the asset's files have no kerning). Glyphs are keyed by integer code point.
     /// </summary>
@@ -101,12 +111,21 @@ public sealed class BitmapFont
         var glyphs = new Dictionary<int, Glyph>();
         var inChars = false;
         var pages = 0;
+        var side = PageSize;
 
         foreach (var rawLine in text.Split('\n'))
         {
             var line = rawLine.TrimEnd('\r');
             if (!inChars)
             {
+                const string ScaleW = "scaleW=";
+                var sw = line.IndexOf(ScaleW, StringComparison.Ordinal);
+                if (line.StartsWith("common ", StringComparison.Ordinal) && sw >= 0)
+                {
+                    var value = line.Substring(sw + ScaleW.Length).Split(' ', 2)[0];
+                    side = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+                }
+
                 if (line.StartsWith("page ", StringComparison.Ordinal))
                 {
                     pages++;
@@ -153,11 +172,12 @@ public sealed class BitmapFont
                 Get("xoffset"),
                 Get("yoffset"),
                 Get("xadvance"),
-                Get("page"));
+                Get("page"),
+                side);
             glyphs[glyph.Id] = glyph;
         }
 
-        return new BitmapFont(name, size, glyphs) { PageCount = pages };
+        return new BitmapFont(name, size, glyphs) { PageCount = pages, PageSide = side };
     }
 
     /// <summary>Reads and parses a .fnt file (see <see cref="Parse"/>).</summary>

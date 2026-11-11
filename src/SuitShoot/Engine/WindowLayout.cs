@@ -5,12 +5,17 @@ namespace SuitShoot.Engine;
 /// <summary>
 /// How the 300×510 game picture sits in a window of <paramref name="WindowWidth"/>×<paramref name="WindowHeight"/>
 /// pixels: a centred 300:510 viewport at (<paramref name="X"/>, <paramref name="Y"/>) of
-/// <paramref name="W"/>×<paramref name="H"/>, with black bars on the extra axis only, and the whole-number prescale
-/// <paramref name="N"/> (the intermediate target is 300N×510N, copied nearest-pixel, then bilinear to the viewport).
+/// <paramref name="W"/>×<paramref name="H"/>, with black bars on the extra axis only; <paramref name="N"/>, the
+/// whole-number fit (floor of the scale, at least 1); and <paramref name="TextScale"/> K, the scale the stage is
+/// rendered at: the scene target is 300K×510K (<see cref="SceneWidth"/>×<see cref="SceneHeight"/>), text is drawn
+/// from the matching <c>_x&lt;K&gt;</c> font set, and the scene is copied bilinear into the viewport.
 /// Pure: ints and <see cref="Vector2"/> only.
 /// </summary>
-public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int Y, int W, int H, int N)
+public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int Y, int W, int H, int N, int TextScale)
 {
+    /// <summary>The largest <see cref="TextScale"/>: the largest K with a baked font set (<c>&lt;name&gt;_x6</c>).</summary>
+    public const int MaxTextScale = 6;
+
     /// <summary>Height kept free for the window's title bar when picking the default size.</summary>
     public const int TitleBarAllowance = 64;
 
@@ -26,11 +31,17 @@ public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int 
     private const int GameWidth = (int)CoordinateHelper.Width;
     private const int GameHeight = (int)CoordinateHelper.Height;
 
-    public int IntermediateWidth => GameWidth * N;
+    /// <summary>Width of the scene target the stage is drawn into: 300 × <see cref="TextScale"/>.</summary>
+    public int SceneWidth => GameWidth * TextScale;
 
-    public int IntermediateHeight => GameHeight * N;
+    /// <summary>Height of the scene target the stage is drawn into: 510 × <see cref="TextScale"/>.</summary>
+    public int SceneHeight => GameHeight * TextScale;
 
-    /// <summary>The 300:510 fit of the game into a window; sizes below 1 are treated as 1.</summary>
+    /// <summary>
+    /// The 300:510 fit of the game into a window; sizes below 1 are treated as 1. <see cref="TextScale"/> is the
+    /// viewport's scale rounded up, clamp(ceil(min(W/300, H/510) − 0.001), 1, <see cref="MaxTextScale"/>): the 0.001
+    /// keeps an exact whole fit (e.g. 900×1530) at that whole number.
+    /// </summary>
     public static WindowLayout Fit(int windowW, int windowH)
     {
         windowW = Math.Max(1, windowW);
@@ -39,7 +50,9 @@ public sealed record WindowLayout(int WindowWidth, int WindowHeight, int X, int 
         var w = Math.Max(1, (int)Math.Round(GameWidth * scale, MidpointRounding.AwayFromZero));
         var h = Math.Max(1, (int)Math.Round(GameHeight * scale, MidpointRounding.AwayFromZero));
         var n = Math.Max(1, (int)Math.Floor(scale));
-        return new WindowLayout(windowW, windowH, (windowW - w) / 2, (windowH - h) / 2, w, h, n);
+        var k = Math.Clamp(
+            (int)Math.Ceiling(Math.Min(w / (double)GameWidth, h / (double)GameHeight) - 0.001), 1, MaxTextScale);
+        return new WindowLayout(windowW, windowH, (windowW - w) / 2, (windowH - h) / 2, w, h, n, k);
     }
 
     /// <summary>

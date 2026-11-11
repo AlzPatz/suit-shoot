@@ -64,6 +64,8 @@ public sealed class SpriteBatch(TextureTable textures, IReadOnlyDictionary<strin
 
     private readonly List<DrawItem> _pending = [];
 
+    private int _textScale = 1;
+
     /// <summary>
     /// <c>Graphics.DrawImage(Image, x, y, w, h)</c> (e.g. frmSuitShoot.cs:5501-5525, :5788, :5868): the resource's
     /// region stretched into the rect. <paramref name="tex"/> is a resource name or a png name.
@@ -212,29 +214,84 @@ public sealed class SpriteBatch(TextureTable textures, IReadOnlyDictionary<strin
     /// whole <c>Point</c>s and glyph metrics are whole, so glyphs land on whole pixels). A character the font lacks
     /// draws as '#'; a space draws its transparent 1×1 glyph, so the quad count is the text length. Glyphs are white
     /// and take the brush colour as tint (fonts asset index.md "Pixels").
+    /// <para>
+    /// At <see cref="TextScale"/> K &gt; 1 (the stage is rendered at K×) the glyphs come from the window-resolution set
+    /// <see cref="GameFonts.ScaledName"/>(<see cref="GameFonts.FileFor"/>(font), K), page "fonts/&lt;name&gt;_x&lt;K&gt;_0",
+    /// laid out by the fonts asset's index.md "Window-resolution sets" rule so the string keeps the game-size set's
+    /// layout: with W1 = the game-size width (<see cref="MeasureString"/>) and WK = the _x&lt;K&gt; set's, glyph i's pen
+    /// is x·K + round(cum_i · W1·K / WK) in scene pixels (cum_i = the _x&lt;K&gt; advances before it; round half to
+    /// even, as the asset's verify_scaled.py), and its quad is (pen_i + xoffset, y·K + yoffset, width, height) / K in
+    /// game pixels. With whole x and y every glyph lands on whole scene pixels, one texel per pixel.
+    /// </para>
     /// </summary>
     public void DrawString(GameFont font, string text, Argb colour, float x, float y)
     {
-        var f = Font(font);
-        var texture = GameFonts.PageYakName(f);
+        var baseFont = Font(font);
         var tint = colour.ToTint();
-        var xCur = x;
+        var k = TextScale;
+        if (k == 1)
+        {
+            var texture1 = GameFonts.PageYakName(baseFont);
+            var xCur = x;
+            foreach (var c in text)
+            {
+                var g = baseFont.TryGetGlyph(c, out var glyph) ? glyph : baseFont.Fallback;
+                AddQuad(
+                    texture1,
+                    new Rect(xCur + g.XOffset, y + g.YOffset, g.Width, g.Height),
+                    [new(g.U0, g.V0), new(g.U1, g.V0), new(g.U0, g.V1), new(g.U1, g.V1)],
+                    tint);
+                xCur += g.XAdvance;
+            }
+
+            return;
+        }
+
+        var f = FontByName(GameFonts.ScaledName(GameFonts.FileFor(font), k));
+        var texture = GameFonts.PageYakName(f);
+        var w1 = baseFont.MeasureString(text);
+        var wk = f.MeasureString(text);
+        // Same order as verify_scaled.py: stretch = W1·K / WK first, then cum · stretch, in double.
+        var stretch = wk > 0 ? w1 * k / (double)wk : 1.0;
+        var x0 = (double)x * k;
+        var yTop = (double)y * k;
+        var cum = 0;
         foreach (var c in text)
         {
             var g = f.TryGetGlyph(c, out var glyph) ? glyph : f.Fallback;
+            // Math.Round(double) rounds half to even, as Python's round() in verify_scaled.py.
+            var pen = x0 + Math.Round(cum * stretch);
             AddQuad(
                 texture,
-                new Rect(xCur + g.XOffset, y + g.YOffset, g.Width, g.Height),
+                new Rect(
+                    (float)((pen + g.XOffset) / k),
+                    (float)((yTop + g.YOffset) / k),
+                    g.Width / (float)k,
+                    g.Height / (float)k),
                 [new(g.U0, g.V0), new(g.U1, g.V0), new(g.U0, g.V1), new(g.U1, g.V1)],
                 tint);
-            xCur += g.XAdvance;
+            cum += g.XAdvance;
         }
+    }
+
+    /// <summary>
+    /// The K the stage is rendered at (<see cref="WindowLayout.TextScale"/>, 1..<see cref="WindowLayout.MaxTextScale"/>):
+    /// <see cref="DrawString"/> draws with the <c>_x&lt;K&gt;</c> font set at K &gt; 1. Default 1 (the game-size sets).
+    /// The app sets it before replaying a step's requests.
+    /// </summary>
+    public int TextScale
+    {
+        get => _textScale;
+        set => _textScale = value >= 1
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "the text scale is at least 1");
     }
 
     /// <summary>
     /// The width of <paramref name="text"/> in <paramref name="font"/>: the plain sum of xadvances, with no GDI+
     /// <c>MeasureString</c> pad (fonts asset index.md "MeasureString offset"), so text centred as
-    /// frmSuitShoot.cs:5962 does may sit 1–3 px off 2009.
+    /// frmSuitShoot.cs:5962 does may sit 1–3 px off 2009. Always the game-size set, in game pixels, whatever the
+    /// <see cref="TextScale"/>.
     /// </summary>
     public int MeasureString(GameFont font, string text) => Font(font).MeasureString(text);
 
@@ -256,14 +313,16 @@ public sealed class SpriteBatch(TextureTable textures, IReadOnlyDictionary<strin
         return items;
     }
 
-    private BitmapFont Font(GameFont font)
+    private BitmapFont Font(GameFont font) => FontByName(GameFonts.FileFor(font));
+
+    // A loaded font by file name; no fallback to another set when it is missing.
+    private BitmapFont FontByName(string name)
     {
         if (fonts is null)
         {
             throw new InvalidOperationException("this SpriteBatch has no fonts");
         }
 
-        var name = GameFonts.FileFor(font);
         return fonts.TryGetValue(name, out var f)
             ? f
             : throw new KeyNotFoundException($"font '{name}' is not loaded");

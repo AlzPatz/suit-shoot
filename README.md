@@ -90,15 +90,17 @@ count on the first line, then one `NAME SCORE CODE` line per entry.
 
 `assets/` holds the 2009 art (straight-alpha PNGs, described by `assets/manifest.json` from the art asset) and music
 (`assets/audio/*.wav`). The build copies it to the output folder as `assets/**`. `assets/fonts/` holds the 2009 text
-fonts as BMFont files (`.fnt` plus one 256×256 page PNG each, Arial as Liberation Sans and Xirod), with their licences
-in `assets/fonts/licences/`.
+fonts as BMFont files (`.fnt` plus one page PNG each, Arial as Liberation Sans and Xirod), with their licences in
+`assets/fonts/licences/`. The eight game-size sets have 256×256 pages; their `_x2`…`_x6` window-resolution sets
+(baked at 2–6× the game size, antialiased) have 256–1024 px pages, the side given by each `.fnt`'s `scaleW`.
 
 ## Window
 
 - The game draws a 300×510 logical screen (the 2009 300×450 play area plus its 60 px bottom bar), with top-left,
   y-down coordinates as in 2009.
-- The picture is scaled "sharp bilinear": a nearest-pixel whole-number upscale, then a bilinear fit into a centred
-  viewport with black bars.
+- The stage is rendered at K × 300×510, where K is the letterbox scale rounded up (1–6). Text is drawn from the
+  matching per-K antialiased font set at one texel per K× pixel, and the K× picture is fitted bilinear into a
+  centred viewport with black bars. Layout and text measurement stay in 300×510 game pixels.
 - The window opens at the largest whole multiple of 300×510 that fits the monitor's usable area, after 64 px for
   the title bar, with no upper cap; at least 1× (300×510). For example, a 2880×1750 usable area gives 3× (900×1530)
   and a 1920×1080 one gives 1×.
@@ -110,7 +112,7 @@ in `assets/fonts/licences/`.
 | Variable | Value | Effect |
 |---|---|---|
 | `SUITSHOOT_SHOT_DIR` | a directory | Turns frame capture on; PNGs are written there (the directory is created). |
-| `SUITSHOOT_SHOT_TICKS` | `t1,t2,…` | The fixed steps to capture: `<dir>/tick_<N>.png` is the 300×510 offscreen picture after N steps. Bad entries are ignored. No step runs while a listed tick waits for its read-back. |
+| `SUITSHOOT_SHOT_TICKS` | `t1,t2,…` | The fixed steps to capture: `<dir>/tick_<N>.png` is the 300×510 picture after N steps (check mode keeps the window at 1×, so the shot is the 300×510 scene). Bad entries are ignored. No step runs while a listed tick waits for its read-back. |
 | `SUITSHOOT_SHOT_EXIT` | `1` | Exit once every listed tick has been written. |
 | `SUITSHOOT_AUTOCLICK_TICKS` | `t1,t2,…` | A left-button release at the window centre (game px 150, 255) on each listed step. |
 | `SUITSHOOT_INPUT_SCRIPT` | `tick:press\|release\|move=X/Y,…` | A scripted mouse track, e.g. `91:move=150/400,100:press,160:release`. Positions are in 300×510 game pixels, top-left origin. From the first move on, the scripted position replaces the real mouse. |

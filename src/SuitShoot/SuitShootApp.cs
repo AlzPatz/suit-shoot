@@ -17,8 +17,9 @@ namespace SuitShoot;
 /// menu → game → game over → name entry → high-score table → retry or the title (<see cref="AppScreens"/>; keyboard and
 /// mouse sampled by <see cref="SampleInput"/>), and the menu's Exit ends the loop (<see cref="Quit"/>);
 /// SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar and turns on the 2009 debug keys in play.
-/// The window is resizable and the 300×510 picture is scaled into it "sharp bilinear", keeping its aspect with black
-/// bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
+/// The window is resizable: the stage is rendered at K × 300×510 (K = the letterbox scale rounded up, 1..6,
+/// <see cref="WindowLayout.TextScale"/>) with text from the matching per-K font set, and that picture is fitted
+/// bilinear into the window, keeping its aspect with black bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
 /// (<see cref="NextDisplayState"/>). At start the window grows to 2× (600×1020), or the largest whole multiple of
 /// 300×510 that fits the monitor's usable area, at least 1×. In a check run (<see cref="WindowSettings.CheckMode"/>)
 /// the window stays 300×510 and the fullscreen keys are off. Nothing is remembered between runs.
@@ -32,11 +33,10 @@ public sealed class SuitShootApp : IApplication, IAppControl
     private GameLoop _loop = null!;
     private IDrawStage _stage = null!;
     private ICamera2D _camera = null!;
-    // The game is drawn here at 300x510 (Point sampler) and capture reads it back from here. It is then copied
-    // nearest-pixel into _prescaled (300N x 510N, Linear sampler), and _prescaled is copied bilinear into the centred
-    // _letterbox viewport of the window: "sharp bilinear". The sampler used by a Copy is the source's.
-    private IRenderTarget _offscreen = null!;
-    private IRenderTarget _prescaled = null!;
+    // The stage is drawn here at 300K x 510K (K = _layout.TextScale; Linear sampler, 1 mip level) through the 300x510
+    // camera, with text from the _x<K> font sets at one texel per scene pixel. Capture reads it back from here, and it
+    // is copied bilinear into the centred _letterbox viewport of the window (the sampler used by a Copy is the source's).
+    private IRenderTarget _scene = null!;
     private IViewport _letterbox = null!;
     private WindowLayout _layout = WindowLayout.Fit((int)CoordinateHelper.Width, (int)CoordinateHelper.Height);
     // Set when the swapchain is re-created (or resources are made), so PreDrawing rebuilds the viewport.
@@ -50,7 +50,8 @@ public sealed class SuitShootApp : IApplication, IAppControl
     // The sprite layer: each step records into _requests; each frame replays the last step's list into _sprites and
     // submits the flushed items through _renderer.
     private TextureTable _textures = null!;
-    // The eight baked fonts (frmSuitShoot.cs:184-198), keyed by file name.
+    // The baked fonts (frmSuitShoot.cs:184-198), keyed by file name: the eight game-size sets and their _x2.._x6
+    // window-resolution sets.
     private IReadOnlyDictionary<string, BitmapFont> _fonts = null!;
     private SpriteBatch _sprites = null!;
     private readonly StepDrawList _requests = new();
@@ -253,17 +254,15 @@ public sealed class SuitShootApp : IApplication, IAppControl
         // Every non-extra manifest png, point sampled, no mipmaps.
         _renderer = new Yak2DSpriteRenderer();
         _renderer.LoadTextures(services.Surfaces, _textures);
-        // The font pages, also point sampled with no mipmaps (fonts asset index.md "Point sampling").
+        // The font pages (game-size and _x<K> sets), also point sampled with no mipmaps (fonts asset index.md).
         _renderer.LoadFontPages(services.Surfaces, _fonts);
 
         _stage = services.Stages.CreateDrawStage();
         // Virtual resolution 300x510, zoom 1: one yak2d unit is one 2009 game pixel (centre origin, y up;
         // CoordinateHelper.GameToScreen maps the 2009 top-left coordinates).
         _camera = services.Cameras.CreateCamera2D((uint)CoordinateHelper.Width, (uint)CoordinateHelper.Height, 1f);
-        _offscreen = services.Surfaces.CreateRenderTarget(
-            (uint)CoordinateHelper.Width, (uint)CoordinateHelper.Height, false, SamplerType.Point, 1);
-        _prescaled = services.Surfaces.CreateRenderTarget(
-            (uint)_layout.IntermediateWidth, (uint)_layout.IntermediateHeight, false, SamplerType.Linear, 1);
+        _scene = services.Surfaces.CreateRenderTarget(
+            (uint)_layout.SceneWidth, (uint)_layout.SceneHeight, false, SamplerType.Linear, 1);
         _letterbox = services.Stages.CreateViewport((uint)_layout.X, (uint)_layout.Y, (uint)_layout.W, (uint)_layout.H);
         _layoutStale = true;
         _capture.CreateResources(services);
@@ -424,8 +423,8 @@ public sealed class SuitShootApp : IApplication, IAppControl
 
     public void PreDrawing(IServices services, float timeSinceLastDrawSeconds, float timeSinceLastUpdateSeconds)
     {
-        // Refit the letterbox when the window size changed or the swapchain was re-created; the prescale target is
-        // rebuilt only when its whole-number multiple N changes. The camera and _offscreen stay 300x510.
+        // Refit the letterbox when the window size changed or the swapchain was re-created; the scene target is
+        // rebuilt only when its text scale K changes. The camera stays 300x510.
         var w = (int)services.Display.WindowResolutionWidth;
         var h = (int)services.Display.WindowResolutionHeight;
         if (_layoutStale || w != _layout.WindowWidth || h != _layout.WindowHeight)
@@ -433,11 +432,11 @@ public sealed class SuitShootApp : IApplication, IAppControl
             var next = WindowLayout.Fit(w, h);
             services.Stages.DestroyViewport(_letterbox);
             _letterbox = services.Stages.CreateViewport((uint)next.X, (uint)next.Y, (uint)next.W, (uint)next.H);
-            if (next.N != _layout.N)
+            if (next.TextScale != _layout.TextScale)
             {
-                services.Surfaces.DestroySurface(_prescaled);
-                _prescaled = services.Surfaces.CreateRenderTarget(
-                    (uint)next.IntermediateWidth, (uint)next.IntermediateHeight, false, SamplerType.Linear, 1);
+                services.Surfaces.DestroySurface(_scene);
+                _scene = services.Surfaces.CreateRenderTarget(
+                    (uint)next.SceneWidth, (uint)next.SceneHeight, false, SamplerType.Linear, 1);
             }
 
             _layout = next;
@@ -456,25 +455,25 @@ public sealed class SuitShootApp : IApplication, IAppControl
         float timeSinceLastDrawSeconds,
         float timeSinceLastUpdateSeconds)
     {
-        // The last step's requests, in 2009 call order (painter's).
+        // The last step's requests, in 2009 call order (painter's), with text from the font set of the scene's K.
+        _sprites.TextScale = _layout.TextScale;
         _requests.ReplayInto(_sprites);
         _renderer.Submit(drawing, _stage, _sprites.Flush());
     }
 
     public void Rendering(IRenderQueue queue, IRenderTarget windowRenderTarget)
     {
-        queue.ClearColour(_offscreen, ClearColour);
-        queue.ClearDepth(_offscreen);
-        queue.Draw(_stage, _camera, _offscreen);
-        // Capture reads the 300x510 _offscreen, before the window copies, so shots stay 300x510.
-        _capture.Rendering(queue, _offscreen);
+        queue.ClearColour(_scene, ClearColour);
+        queue.ClearDepth(_scene);
+        queue.Draw(_stage, _camera, _scene);
+        // Capture reads _scene before the window copy. Check mode keeps the window 300x510, so K = 1 and the shots are
+        // the 300x510 scene.
+        _capture.Rendering(queue, _scene);
         // The window isn't auto-cleared: clear it so the bars are black.
         queue.ClearColour(windowRenderTarget, ClearColour);
-        // Point sampler: nearest-pixel whole-number upscale to 300N x 510N.
-        queue.Copy(_offscreen, _prescaled);
-        // Linear sampler: bilinear into the centred letterbox viewport.
+        // Linear sampler: bilinear from 300K x 510K into the centred letterbox viewport.
         queue.SetViewport(_letterbox);
-        queue.Copy(_prescaled, windowRenderTarget);
+        queue.Copy(_scene, windowRenderTarget);
         queue.RemoveViewport();
     }
 

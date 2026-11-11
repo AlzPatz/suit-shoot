@@ -1,3 +1,6 @@
+using System.Globalization;
+using SuitShoot.Engine;
+
 namespace SuitShoot.Graphics;
 
 /// <summary>
@@ -50,8 +53,11 @@ public enum GameFont
 }
 
 /// <summary>
-/// The eight baked font files (fonts asset suit-shoot-fonts), where they are in the build output, and which file each
-/// 2009 field uses. Arial is baked from Liberation Sans, Xirod from Xirod 3.001 (licences in assets/fonts/licences/).
+/// The baked font files (fonts asset suit-shoot-fonts v2), where they are in the build output, and which file each
+/// 2009 field uses: the eight game-size sets, plus for each the window-resolution sets <c>&lt;name&gt;_x&lt;K&gt;</c>
+/// (K = 2..<see cref="WindowLayout.MaxTextScale"/>, baked at K × the game size, antialiased) that text is drawn with
+/// when the stage is rendered at K×. Arial is baked from Liberation Sans, Xirod from Xirod 3.001 (licences in
+/// assets/fonts/licences/).
 /// </summary>
 public static class GameFonts
 {
@@ -107,16 +113,33 @@ public static class GameFonts
     /// </summary>
     public static string PageYakName(BitmapFont font) => "fonts/" + font.PageTextureName(0);
 
-    /// <summary>Loads every font in <see cref="All"/> from <paramref name="baseDirectory"/>, keyed by name.</summary>
+    /// <summary>
+    /// The window-resolution set of <paramref name="name"/> for text scale <paramref name="k"/>, e.g.
+    /// ("arial8", 3) → "arial8_x3" (fonts asset index.md "Window-resolution sets").
+    /// </summary>
+    public static string ScaledName(string name, int k) => name + "_x" + k.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Loads from <paramref name="baseDirectory"/>, keyed by name, every font in <see cref="All"/> and, for each, its
+    /// window-resolution sets <see cref="ScaledName"/>(name, K) for K = 2..<see cref="WindowLayout.MaxTextScale"/> at
+    /// size × K: 8 game-size + 40 window-resolution = 48 fonts. All are required: a missing file throws.
+    /// </summary>
     public static IReadOnlyDictionary<string, BitmapFont> Load(string baseDirectory)
     {
         var fonts = new Dictionary<string, BitmapFont>(StringComparer.Ordinal);
         foreach (var (name, size) in All)
         {
-            var path = Path.Combine(baseDirectory, FntRelativePath(name).Replace('/', Path.DirectorySeparatorChar));
-            fonts[name] = BitmapFont.Load(name, size, path);
+            fonts[name] = BitmapFont.Load(name, size, FntPath(baseDirectory, name));
+            for (var k = 2; k <= WindowLayout.MaxTextScale; k++)
+            {
+                var scaled = ScaledName(name, k);
+                fonts[scaled] = BitmapFont.Load(scaled, size * k, FntPath(baseDirectory, scaled));
+            }
         }
 
         return fonts;
     }
+
+    private static string FntPath(string baseDirectory, string name) =>
+        Path.Combine(baseDirectory, FntRelativePath(name).Replace('/', Path.DirectorySeparatorChar));
 }
