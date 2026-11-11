@@ -85,8 +85,10 @@ public sealed class MenuScreen : IScreen<GameStep>
 
     //Border
     private int menuBorderY = GAMEHEIGHT + BOTTOMBARHEIGHT + 200; // frmSuitShoot.cs:757
+    private const int menuBorderSpeed = 8; // frmSuitShoot.cs:758 (the menu's border slide is a port deviation, decision db94dbce)
     // boolBorderDone and boolMenuItemsComplete are never read by 2009's MENU code (RunMainMenu :2256-2525, the MENU
-    // draw :5039-5118); they are carried from the title so the form state is whole.
+    // draw :5039-5118); they are carried from the title so the form state is whole. The port's border slide (decision
+    // db94dbce) sets boolBorderDone as the title does (:2805).
     private bool boolBorderDone = false; // frmSuitShoot.cs:759
     private bool boolMenuItemsComplete = false; // frmSuitShoot.cs:779
 
@@ -240,10 +242,13 @@ public sealed class MenuScreen : IScreen<GameStep>
     /// late one).</para>
     /// <para>No title state (a menu with no title before it): today's start values, items at −200 (:1450-1452) with the
     /// flag true (:6621), border at rest (:2804), dust on (:2759).</para>
-    /// <para>Kept 2009 quirks after an early q: the border is handed over at 710 (GAMEHEIGHT + BOTTOMBARHEIGHT + 200,
-    /// :757, :1439), the menu never moves it (:2256-2525) and draws it there, off-screen (:5052), so no border shows; and
-    /// boolDoingStars stays false until the title's fade-in had completed (:2759), so the menu draws no dust (:5043)
-    /// though ProcessDustBitsForMenus still runs (:2301).</para>
+    /// <para>Port deviation after a q (operator decision db94dbce, 2026-11-11): in 2009 an early q handed over the
+    /// border at 710 (GAMEHEIGHT + BOTTOMBARHEIGHT + 200, :757, :1439), which the menu never moved (:2256-2525), and
+    /// boolDoingStars false (:2759), so that menu showed no border and no dust. Here the title-state path sets
+    /// boolDoingStars true, so every menu draws the dust (:5043); and each menu step finishes the title's border slide
+    /// with the title's rule (:2798-2805): while menuBorderY &gt; 0 it drops by menuBorderSpeed (8), then clamps to 0 with
+    /// boolBorderDone true. Nothing restarts; a border already at 0 stays there. The slide runs on every page, and the
+    /// border is still not drawn on the game-instructions page (menuGAME, :5052).</para>
     /// <para>The fade is reset on both paths (not part of the handover).</para>
     /// </remarks>
     public void Enter()
@@ -265,7 +270,7 @@ public sealed class MenuScreen : IScreen<GameStep>
             menuExitY = t.MenuExitY; // frmSuitShoot.cs:770
             menuBorderY = t.MenuBorderY; // frmSuitShoot.cs:757
             boolBorderDone = t.BoolBorderDone; // frmSuitShoot.cs:759
-            boolDoingStars = t.BoolDoingStars; // frmSuitShoot.cs:746
+            boolDoingStars = true; // port deviation (decision db94dbce): 2009 inherited t.BoolDoingStars (:746)
 
             ResetMainMenuVariables(); // natural end frmSuitShoot.cs:1723 / q :6620 (flag false, :1395)
             if (t.ViaQ) boolMainMenuNeedsOptionsAnimation = true; // frmSuitShoot.cs:6621, q only
@@ -508,6 +513,19 @@ public sealed class MenuScreen : IScreen<GameStep>
         // 2009's reorder loop (:3210-3217) wrote the shared boolTemp and left it true whenever it ran (numDustBits > 0),
         // which is what the menu-item judder loops below then see (as TitleScreen).
         if (effects.DustBits.Count > 0) boolTemp = true; // frmSuitShoot.cs:3212-3217
+
+        // Port deviation (decision db94dbce, see Enter remarks): finish the title's border slide, the title's rule
+        // (frmSuitShoot.cs:2798-2805), on whichever page is showing.
+        if (menuBorderY > 0)
+        {
+            menuBorderY -= menuBorderSpeed; // frmSuitShoot.cs:2800
+
+            if (menuBorderY <= 0) // frmSuitShoot.cs:2802
+            {
+                menuBorderY = 0; // frmSuitShoot.cs:2804
+                boolBorderDone = true; // frmSuitShoot.cs:2805
+            }
+        }
 
         // The judder loops' condition reads maxMenuJudderMovement + intTemp (:2335, :2374, :2412), not
         // MenuJudderMovement + intTemp: a 2009 typo, kept.

@@ -193,6 +193,9 @@ public class AppScreensTests
         Assert.Contains(new ImageRequest("tempInstructionScreen", 0, 0, 300, 510), rig.List.Requests);
         rig.StepUntil(() => menu.FadeDirection == IN && menu.BoolFadeComplete);
         Assert.Same(menu, rig.Screens.Current);
+        // The instructions page keeps 2009's no-border (:5052); the dust is drawn on it (decision db94dbce).
+        Assert.DoesNotContain(rig.List.Requests, r => r is ImageRequest { Tex: "ShootSuitBorder" });
+        Assert.Contains(rig.List.Requests, IsDust);
 
         rig.Step(Press(enter: true)); // any key on the instructions
         rig.StepUntil(() => rig.Screens.Current is not MenuScreen);
@@ -289,25 +292,67 @@ public class AppScreensTests
         }
     }
 
+    /// <summary>A dust bit as the menu draws it: a 2×2 fill (DustBit.Size + 1, frmSuitShoot.cs:5047).</summary>
+    private static bool IsDust(SceneRequest r) => r is FillRectangleRequest { W: 2f, H: 2f };
+
     [Fact]
-    public void QEarly_TheMenuSlidesEachItemInOnce_In2009Order_BorderKeptOffScreen()
+    public void QEarly_TheMenuSlidesEachItemInOnce_In2009Order_BorderSlidesInAndStarsOn()
     {
         var rig = new Rig();
         var menu = ToMenu(rig); // q on step 1, items still at −200
 
         // On entry: the title's fields as ResetTitleScreenVariables left them (:1439, :1450-1452, :1430), then
-        // ResetMainMenuVariables and the flag true (:6620-6621).
+        // ResetMainMenuVariables and the flag true (:6620-6621). Stars on and the border still at 710 (decision
+        // db94dbce: the menu finishes the title's border slide).
         Assert.True(menu.BoolMainMenuNeedsOptionsAnimation);
         Assert.Equal(-200, menu.StartXPosition);
         Assert.Equal(-200, menu.HighScoreXPosition);
         Assert.Equal(-200, menu.ExitXPosition);
         Assert.Equal(BorderOffScreen, menu.MenuBorderYPosition);
-        Assert.False(menu.BoolDoingStars);
+        Assert.True(menu.BoolDoingStars);
+        Assert.False(menu.BoolBorderDone);
 
-        // The kept 2009 quirk: the menu never moves the border (:2256-2525) and draws it at 710, off-screen (:5052).
-        StepThroughOneSlideIn(rig, menu,
-            () => Assert.Contains(new ImageRequest("ShootSuitBorder", 0, BorderOffScreen, 300, 510), rig.List.Requests));
+        // Each step the border drops by menuBorderSpeed (8) to 0 and is drawn there (:2798-2805, :5052), alongside
+        // the items' 2009 slide-in, which is unchanged.
+        int prevBorder = menu.MenuBorderYPosition;
+        bool dustSeen = false;
+        void BorderStep()
+        {
+            Assert.True(menu.BoolDoingStars);
+            Assert.Equal(Math.Max(prevBorder - 8, 0), menu.MenuBorderYPosition);
+            Assert.Equal(menu.MenuBorderYPosition == 0, menu.BoolBorderDone);
+            Assert.Contains(new ImageRequest("ShootSuitBorder", 0, menu.MenuBorderYPosition, 300, 510), rig.List.Requests);
+            if (rig.List.Requests.Any(IsDust)) dustSeen = true;
+            prevBorder = menu.MenuBorderYPosition;
+        }
+
+        StepThroughOneSlideIn(rig, menu, BorderStep);
         Assert.False(menu.BoolMainMenuNeedsOptionsAnimation);
+        Assert.True(menu.MenuBorderYPosition > 0, "the border should still be sliding when the items are in");
+
+        // High Scores (:6321) while the border is still sliding: it keeps sliding there and is drawn at menuBorderY.
+        rig.Step(Press(down: true));
+        BorderStep();
+        rig.Step(Press(enter: true));
+        Assert.Equal(MenuScreen.menuHIGHSCORES, menu.NumCurrentMenu);
+        BorderStep();
+        while (menu.MenuBorderYPosition > 0)
+        {
+            Assert.True(rig.N < StepCap, "never got there");
+            rig.Step(Idle);
+            Assert.Equal(MenuScreen.menuHIGHSCORES, menu.NumCurrentMenu);
+            BorderStep();
+        }
+
+        // At rest it stays at 0.
+        for (int i = 0; i < 60; i++)
+        {
+            rig.Step(Idle);
+            BorderStep();
+            Assert.Equal(0, menu.MenuBorderYPosition);
+        }
+
+        Assert.True(dustSeen, "no dust drawn");
     }
 
     [Fact]
@@ -331,15 +376,21 @@ public class AppScreensTests
         Assert.Equal(GAMEWIDTH / 2, menu.StartXPosition);
         Assert.Equal(GAMEWIDTH / 2, menu.HighScoreXPosition);
         Assert.InRange(menu.ExitXPosition, -199, GAMEWIDTH / 2); // Exit mid-slide, handed over as it was
+        // The title's border is done (:2804-2805) and the stars on (decision db94dbce).
+        Assert.Equal(0, menu.MenuBorderYPosition);
+        Assert.True(menu.BoolBorderDone);
+        Assert.True(menu.BoolDoingStars);
 
         // Start and High Scores only judder (never below 150 − 12); Exit finishes its one slide from where the title
-        // had it: no second slide from −200.
+        // had it: no second slide from −200. The border stays at 0.
         int exitAtEntry = menu.ExitXPosition;
         StepThroughOneSlideIn(rig, menu, () =>
         {
             Assert.InRange(menu.StartXPosition, JudderFloor, JudderCeiling);
             Assert.InRange(menu.HighScoreXPosition, JudderFloor, JudderCeiling);
             Assert.True(menu.ExitXPosition >= exitAtEntry, $"Exit went back to {menu.ExitXPosition}");
+            Assert.Equal(0, menu.MenuBorderYPosition);
+            Assert.Contains(new ImageRequest("ShootSuitBorder", 0, 0, 300, 510), rig.List.Requests);
         });
         Assert.False(menu.BoolMainMenuNeedsOptionsAnimation);
     }
@@ -372,7 +423,7 @@ public class AppScreensTests
         var menu2 = Assert.IsType<MenuScreen>(rig.Screens.Current);
         Assert.NotSame(menu1, menu2);
         Assert.Equal(firstEntry, EntryState(menu2));
-        Assert.Equal((-200, -200, -200, true, BorderOffScreen, false), EntryState(menu2));
+        Assert.Equal((-200, -200, -200, true, BorderOffScreen, true), EntryState(menu2)); // stars on: decision db94dbce
 
         StepThroughOneSlideIn(rig, menu2);
         Assert.False(menu2.BoolMainMenuNeedsOptionsAnimation);
