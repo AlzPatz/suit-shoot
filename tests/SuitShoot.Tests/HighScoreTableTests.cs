@@ -39,6 +39,13 @@ public class HighScoreTableTests
     }
 
     [Fact]
+    public void SampleTable_IsByteIdenticalToOriginalHScorePpp()
+    {
+        var original = File.ReadAllBytes(Path.Combine(RepoRoot.Find(), "original", "HScore.ppp"));
+        Assert.Equal(original, File.ReadAllBytes(SamplePath));
+    }
+
+    [Fact]
     public void SampleTable_ReadsTenRowsInFileOrder_AndEveryRowValidates()
     {
         var table = new HighScoreTable();

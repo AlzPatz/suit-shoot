@@ -77,7 +77,7 @@ public class GameModelTests
     [Theory]
     [InlineData(5, false, 0.0)]
     [InlineData(295, true, 300.0)]
-    public void EdgeSuit_IsHitByOneSingleBullet_FromTheShipAgainstTheNearestWall(int suitX, bool right, double wall)
+    public void EdgeSuit_IsStruckByOneSingleBullet_FromTheShipAgainstTheNearestWall(int suitX, bool right, double wall)
     {
         // The wall step from a probe twin with the same seed: Fire does not change the ship's X before the clamp.
         var probe = New(21, NoSpawn());

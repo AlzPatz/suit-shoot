@@ -14,7 +14,7 @@ public class BulletTests
     [InlineData(BLUE, 0)] // frmSuitShoot.cs:7377
     [InlineData(RED, 1)] // frmSuitShoot.cs:7380
     [InlineData(YELLOW, 10)] // frmSuitShoot.cs:7383
-    public void Constructor_SetsHitsLeftByColour(int colour, int hitsLeft)
+    public void Constructor_SetsTheHitsLeftByColour(int colour, int hitsLeft)
     {
         var b = new Bullet(1.5, 2.5, 3.5, 4.5, colour);
         Assert.Equal(hitsLeft, b.HitsLeft);
