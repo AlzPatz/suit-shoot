@@ -9,7 +9,7 @@ The poker form, odds engine, hand ranker and hand namer are left out.
 
 ## Where it came from
 
-Copied unchanged, byte for byte, from the operator's read-only archive:
+Copied byte for byte from the operator's read-only archive, then de-sweared (see below):
 
 ```
 ~/Documents/old_code/old_code/Coding/OldCode/Programming/Pats Poker Pal/PatsPokerPalLite - Send To Dan/PatsPokerPalLite/
@@ -17,11 +17,16 @@ Copied unchanged, byte for byte, from the operator's read-only archive:
 
 - The code and art are dated **8 March 2009**. This is the "Send To Dan" build, the newest Suit Shoot, and it starts
   straight into the game.
-- `frmSuitShoot.cs` has 7,799 lines, md5 `8299b507d60cc820caa0c086ed6d468f`.
+- `frmSuitShoot.cs` has 7,799 lines. The archive copy's md5 is `8299b507d60cc820caa0c086ed6d468f`; this one differs only
+  by the de-swearing.
 - `Music/happy.wav` and `Music/git.wav` come from that folder's `bin/Debug/`. Identical copies (same md5) are in
   `SuitShoot Port/Previous Builds/Original Version/`.
 - The source files keep their original bytes: UTF-8 with BOM (except `FastRandom.cs`, which has none) and CRLF line endings.
-  Line numbers quoted anywhere in the port refer to these exact files.
+  Line numbers quoted anywhere in the port refer to these files.
+- **De-sweared (2026-11-14):** swear words in comments, the `t` test key's message and one high-score name were
+  replaced with asterisks of the same length, and one brush variable was renamed to `grey`. No line was added or
+  removed, so every line number still matches. `HScore.ppp`'s first entry is now `****yeh` with its validation code
+  recomputed (353133), so the table still loads. Nothing else was changed.
 
 ## What's here
 
