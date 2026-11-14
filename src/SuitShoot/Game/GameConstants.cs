@@ -191,7 +191,7 @@ public static class GameConstants
     public const double RealGunEnergy = 100; // frmSuitShoot.cs:338
     public const double MaxRealEnergy = 100; // frmSuitShoot.cs:340
     public const int RechargeTime = 3; // frmSuitShoot.cs:343
-    public const double EnergySlowDownMultiple = 2.5; // frmSuitShoot.cs:345
+    public const double EnergySlowDownMultiple = 1.25; // frmSuitShoot.cs:345 Deviation (decision 2026-11-14): easier guns, 2009 was 2.5
 
     // ---- Damage ------------------------------------------------------------------------------------------------------
 
@@ -259,8 +259,8 @@ public static class GameConstants
     // ---- Weapons -----------------------------------------------------------------------------------------------------
 
     // Bullet times for BLUE, RED, YELLOW
-    public static readonly double[] TimeBetweenBullets = { 0.16, 0.08, 0.06 }; // frmSuitShoot.cs:492
-    public static readonly double[] BulletEnergyCost = { 0.8, 0.4, 0.0 }; // frmSuitShoot.cs:493
+    public static readonly double[] TimeBetweenBullets = { 0.16 / 1.5, 0.08 / 1.5, 0.06 / 1.5 }; // frmSuitShoot.cs:492 Deviation (decision 2026-11-14): easier guns, 2009 was { 0.16, 0.08, 0.06 }
+    public static readonly double[] BulletEnergyCost = { 0.8 / 3, 0.4 / 3, 0.0 }; // frmSuitShoot.cs:493 Deviation (decision 2026-11-14): easier guns, 2009 was { 0.8, 0.4, 0.0 }
 
     // Gun types for the levels (TypexPower): row 0 = gun type, row 1 = power level (as read at frmSuitShoot.cs:1937, :3129-3130, :3166-3167)
     public static readonly int[,] stageGunSelection = { { 0, 0, 1, 2, 2, 0, 0, 1, 1, 2, 2, 2 }, { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1 } }; // frmSuitShoot.cs:495

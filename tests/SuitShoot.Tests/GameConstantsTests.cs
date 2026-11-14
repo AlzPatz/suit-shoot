@@ -34,6 +34,36 @@ public class GameConstantsTests
         Assert.Equal(150, GameConstants.PowerUpYSpeed);
     }
 
+    /// <summary>
+    /// Easier guns, a deviation (decision 2026-11-14): 2009 had TimeBetweenBullets { 0.16, 0.08, 0.06 } (:492),
+    /// EnergySlowDownMultiple 2.5 (:345) and BulletEnergyCost { 0.8, 0.4, 0.0 } (:493).
+    /// </summary>
+    [Fact]
+    public void Guns_AreEasierThan2009_FasterFireHalfSlowDownHalfDrain()
+    {
+        double[] interval2009 = [0.16, 0.08, 0.06];
+        double[] cost2009 = [0.8, 0.4, 0.0];
+
+        Assert.Equal(new[] { 0.16 / 1.5, 0.08 / 1.5, 0.06 / 1.5 }, GameConstants.TimeBetweenBullets);
+        Assert.Equal(1.25, GameConstants.EnergySlowDownMultiple);
+        Assert.Equal(new[] { 0.8 / 3, 0.4 / 3, 0.0 }, GameConstants.BulletEnergyCost);
+        Assert.Equal(2.5 / 2, GameConstants.EnergySlowDownMultiple);
+
+        // The ratios go through a division and back, so they are compared to 1e-12 (the rounding is about 1e-17).
+        for (var level = 0; level < 3; level++)
+        {
+            var interval = GameConstants.TimeBetweenBullets[level];
+            Assert.True(Math.Abs((interval * 1.5) - interval2009[level]) < 1e-12, $"level {level}: interval {interval}");
+        }
+
+        foreach (var level in new[] { GameConstants.BLUE, GameConstants.RED })
+        {
+            var drain = GameConstants.BulletEnergyCost[level] / GameConstants.TimeBetweenBullets[level];
+            var drain2009 = cost2009[level] / interval2009[level];
+            Assert.True(Math.Abs(drain - (drain2009 / 2)) < 1e-12, $"level {level}: drain {drain} vs 2009 {drain2009}");
+        }
+    }
+
     [Fact]
     public void ShipSizeAndHitBox_AreComputedAs2009()
     {

@@ -155,7 +155,7 @@ public class PlayerModelTests
             count += StepTime.Seconds; // :2995
 
             Assert.Equal(fires ? 1 : 0, m.Shots.Count);
-            if (n == 0) Assert.Empty(m.Shots); // 0.16 > 0.16 is false
+            if (n == 0) Assert.Empty(m.Shots); // (0.16 / 1.5) > (0.16 / 1.5) is false
             if (n == 1) Assert.Single(m.Shots);
             foreach (var shot in m.Shots)
                 Assert.Equal(new ShotEvent(x, y - (ShipHeight / 2), 0, speedBullet - ys, BLUE), shot); // :6549
