@@ -1,5 +1,11 @@
 # Suit Shoot
 
+[Legacy Code Ported to Yak2D (also hand crafted old school style ... archaic) with the lovely LLM minds helping port and connect with ease]
+
+Suit Shoot was a silly game made when i got distracted half way through making the original poker pal :)
+
+AI Gen bits below:
+
 A port of the 2009 WinForms game Suit Shoot to C# on [Yak2D](https://www.nuget.org/packages/Yak2D) (with MiniAudioEx
 for audio). The game starts on the title and runs the whole 2009 loop: title → menu → game → game over → name entry →
 high-score table → retry or back to the title.
