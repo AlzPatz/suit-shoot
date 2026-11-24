@@ -1,6 +1,6 @@
 # Suit Shoot
 
-[Legacy Code Ported to Yak2D (also hand crafted old school style ... archaic) with the lovely LLM minds helping port and connect with ease]
+[Legacy Code Ported to Yak2D (which is also hand crafted old school style ... archaic) with the lovely LLM minds helping port and connect with ease]
 
 Suit Shoot was a silly game made when i got distracted half way through making the original poker pal :)
 
