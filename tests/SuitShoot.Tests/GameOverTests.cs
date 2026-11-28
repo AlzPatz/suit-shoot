@@ -293,7 +293,7 @@ public class GameOverTests
         Assert.Equal("abcdefghi", rig.Screen.HighscoreNAME);
         Assert.False(rig.Screen.BoolLastPressWorked);
 
-        // Backspace at a full name removes one character (no '\b' was typed; README "Porting notes").
+        // Backspace at a full name removes one character (no '\b' was typed; docs/DEVELOPING.md "Porting notes").
         rig.Step(Key(backspace: true));
         Assert.Equal("abcdefgh", rig.Screen.HighscoreNAME);
     }
@@ -408,7 +408,7 @@ public class GameOverTests
     [Theory]
     [InlineData(true, false, false)] // Escape (:6219)
     [InlineData(false, true, false)] // Q (:6219)
-    [InlineData(true, false, true)] // Escape (:6219) with SUITSHOOT_DEBUG=1: the :6356-6364 test key doesn't change the quit
+    [InlineData(true, false, true)] // Escape (:6219) with SUITSHOOT_DEBUG=1 (only the FPS counter): the quit is the same
     [InlineData(false, true, true)] // Q (:6219) with SUITSHOOT_DEBUG=1
     public void QualifyingScore_EscOrQAtTheTable_AfterTheFadeANewTitleScreenIsCurrent(bool escape, bool q, bool debug)
     {
@@ -522,7 +522,7 @@ public class GameOverTests
         Assert.IsType<TitleScreen>(Assert.Single(rig.Changes).Screen);
     }
 
-    // ---- Esc in play (:6356-6364, a 2009 test key: O1, only with SUITSHOOT_DEBUG=1) ----------------------------------
+    // ---- Esc in play (:6356-6364, a 2009 test key, removed by decision 2026-11-28) -----------------------------------
 
     private static (NastySuit A, NastySuit B) TwoSuits(Rig rig)
     {
@@ -551,30 +551,29 @@ public class GameOverTests
     }
 
     [Fact]
-    public void Escape_InPlay_FlagOn_KillsEverySuit()
+    public void Escape_InPlay_FlagOn_NoLongerKillsSuits()
     {
         var rig = new Rig(debug: new DebugSettings { Enabled = true });
         var (a, b) = TwoSuits(rig);
         Assert.True(a.ISALIVE && b.ISALIVE);
         Assert.False(a.JUSTDIE || b.JUSTDIE);
 
-        // In play: the same step's CalculateAI (:6970-6975) consumes JUSTDIE (frameNumber = 1, JustDie = false), so
-        // what is left after the step is ISALIVE false (with the flag off it stays true, test above).
+        // In play: the 2009 handler set ISALIVE false (:6363), which survives the step's CalculateAI; it stays true now.
         rig.Step(Key(escape: true));
-        Assert.False(a.ISALIVE);
-        Assert.False(b.ISALIVE);
+        Assert.True(a.ISALIVE);
+        Assert.True(b.ISALIVE);
         Assert.False(rig.Screen.Game.GAME_Over);
         Assert.Empty(rig.Changes);
 
-        // The handler's own writes, seen with the model paused so no CalculateAI runs after it (GameModel.Step
-        // returns at :1913): every suit JUSTDIE = true, ISALIVE = false (frmSuitShoot.cs:6362-6363).
+        // Paused, so no CalculateAI runs after the key (GameModel.Step returns at :1913) and could reset JUSTDIE: the
+        // handler writes nothing (2009 wrote JUSTDIE = true, ISALIVE = false, frmSuitShoot.cs:6362-6363).
         rig.Screen.Game.GAME_Paused = true;
         var (c, d) = TwoSuits(rig);
         rig.Step(Key(escape: true));
-        Assert.True(c.JUSTDIE);
-        Assert.False(c.ISALIVE);
-        Assert.True(d.JUSTDIE);
-        Assert.False(d.ISALIVE);
+        Assert.False(c.JUSTDIE);
+        Assert.True(c.ISALIVE);
+        Assert.False(d.JUSTDIE);
+        Assert.True(d.ISALIVE);
         Assert.Empty(rig.Changes);
     }
 }

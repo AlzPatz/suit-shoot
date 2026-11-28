@@ -34,9 +34,9 @@ public sealed class PlayerModel
     public double PlayerXSpeed { get; private set; } // frmSuitShoot.cs:273
     public double PlayerYSpeed { get; private set; } // frmSuitShoot.cs:274
 
-    public bool PlayerALIVE { get; internal set; } // frmSuitShoot.cs:284 (internal set: the debug keys, frmSuitShoot.cs:6715, :6720)
+    public bool PlayerALIVE { get; private set; } // frmSuitShoot.cs:284
 
-    public double PlayerHealth { get; internal set; } // frmSuitShoot.cs:289 (mutable state, starts at GameConstants.PlayerHealth) (internal set: the debug keys, frmSuitShoot.cs:6717)
+    public double PlayerHealth { get; private set; } // frmSuitShoot.cs:289 (mutable state, starts at GameConstants.PlayerHealth)
     public double PlayerShield { get; private set; } // frmSuitShoot.cs:290 (mutable state, starts at GameConstants.PlayerShield)
 
     public double MaxLinearHealth { get; private set; } // frmSuitShoot.cs:298
@@ -58,8 +58,8 @@ public sealed class PlayerModel
 
     public double bulletTImeCount { get; private set; } // frmSuitShoot.cs:259
 
-    public int playerPowerLevel { get; internal set; } // frmSuitShoot.cs:488 (internal set: the debug keys, frmSuitShoot.cs:6726-6734)
-    public GunType playerGunType { get; internal set; } // frmSuitShoot.cs:489 (internal set: the debug keys, frmSuitShoot.cs:6740-6750)
+    public int playerPowerLevel { get; private set; } // frmSuitShoot.cs:488
+    public GunType playerGunType { get; private set; } // frmSuitShoot.cs:489
 
     public int GAME_CurrentStage { get; private set; } // frmSuitShoot.cs:514
 

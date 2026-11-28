@@ -16,7 +16,7 @@ namespace SuitShoot;
 /// game runs silent after one stderr line). The game starts on the <see cref="TitleScreen"/>; the screens run title →
 /// menu → game → game over → name entry → high-score table → retry or the title (<see cref="AppScreens"/>; keyboard and
 /// mouse sampled by <see cref="SampleInput"/>), and the menu's Exit ends the loop (<see cref="Quit"/>);
-/// SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar and turns on the 2009 debug keys in play.
+/// SUITSHOOT_DEBUG=1 adds the 2009 FPS counter to the top bar (the 2009 debug keys are removed, decision 2026-11-28).
 /// The window is resizable: the stage is rendered at K × 300×510 (K = the letterbox scale rounded up, 1..6,
 /// <see cref="WindowLayout.TextScale"/>) with text from the matching per-K font set, and that picture is fitted
 /// bilinear into the window, keeping its aspect with black bars (<see cref="WindowLayout"/>). F11 or Alt+Enter toggles borderless fullscreen and Esc leaves it
@@ -141,9 +141,9 @@ public sealed class SuitShootApp : IApplication, IAppControl
     /// the window. Keys: Left/Right (frmSuitShoot.cs:6244-6245), Left Ctrl = thrust (2009's Up, :6246-6248; moved by
     /// decision 2026-11-11), Up = the menu's selection (:6246-6270), Space = fire (:6354),
     /// A = super gun (:6355), the P press that toggles pause (:6610), the Q press that skips the title (:6618), the
-    /// menu's Down (:6273) and Enter (:6300), Escape (:6219, :6358), Backspace (:6381) and the typed characters
-    /// (<see cref="TypedCharacters"/>, KeyPress :6604): the high-score name (:6644) and, with SUITSHOOT_DEBUG=1, the
-    /// 2009 debug keys (:6606-6756, README "Debug keys").
+    /// menu's Down (:6273) and Enter (:6300), Escape (:6219), Backspace (:6381) and the typed characters
+    /// (<see cref="TypedCharacters"/>, KeyPress :6604) for the high-score name (:6644). The 2009 debug keys
+    /// (:6606-6756) are removed (decision 2026-11-28).
     /// </summary>
     public static FrameInput SampleInput(IInput input, WindowLayout layout)
     {
@@ -204,8 +204,8 @@ public sealed class SuitShootApp : IApplication, IAppControl
     /// <summary>
     /// The characters typed this frame, for the high-score name (WinForms KeyPress, frmSuitShoot.cs:6604, :6644). The
     /// port maps key-down edges (<c>WasKeyPressedThisFrame</c>) of the keys in <see cref="TypedKeys"/> to characters,
-    /// upper case (or the shifted punctuation) while either Shift is held; this is not a text-input event (README
-    /// "Porting notes"). Null when no such key went down. Several keys in one frame come in table order.
+    /// upper case (or the shifted punctuation) while either Shift is held; this is not a text-input event
+    /// (docs/DEVELOPING.md "Porting notes"). Null when no such key went down. Several keys in one frame come in table order.
     /// </summary>
     public static string? TypedCharacters(IInput input)
     {

@@ -153,7 +153,7 @@ public class MusicPlayerTests
         var (fake, sound, music) = MakeWithSound();
         music.FadeInLooping(SoundTable.Git, SoundTable.GitTargetVolume, SoundTable.MusicFadeInMs);
 
-        music.Play(SoundTable.Test); // debug key i: stops git at once, as before
+        music.Play(SoundTable.Test); // a one-shot sound: stops git at once, as before
         var before = fake.Calls.Count;
         for (int i = 0; i < 120; i++) sound.Update(1f / 60f);
 

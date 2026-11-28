@@ -20,7 +20,10 @@ public static class SoundTable
     /// <summary>GP: the in-game music, looped (frmSuitShoot.cs:30, :1736).</summary>
     public const string Git = "git";
 
-    /// <summary>SP: the embedded Test.wav, played once by debug key <c>i</c> (frmSuitShoot.cs:28, :6606).</summary>
+    /// <summary>
+    /// SP: the embedded Test.wav (frmSuitShoot.cs:28), once. 2009 played it only from debug key <c>i</c> (:6606), which
+    /// is removed (decision 2026-11-28); the game no longer plays it.
+    /// </summary>
     public const string Test = "test";
 
     // Music fades between screens: a deliberate deviation from 2009's hard cuts (decision 3bd9959d).

@@ -188,7 +188,7 @@ public class ProjectFilesTests
     public void Readme_HoldsCheckCommandAndEverySuitShootSwitch()
     {
         var root = RepoRoot.Find();
-        var readme = File.ReadAllText(Path.Combine(root, "README.md"));
+        var readme = File.ReadAllText(Path.Combine(root, "docs", "DEVELOPING.md"));
 
         foreach (var required in new[]
                  {
@@ -199,7 +199,7 @@ public class ProjectFilesTests
                      "key-down mapping",
                  })
         {
-            Assert.True(readme.Contains(required, StringComparison.Ordinal), $"README.md lacks '{required}'");
+            Assert.True(readme.Contains(required, StringComparison.Ordinal), $"docs/DEVELOPING.md lacks '{required}'");
         }
 
         var switches = SourceFiles(Path.Combine(root, "src"), "*.cs")
@@ -237,16 +237,16 @@ public class ProjectFilesTests
     [Fact]
     public void Readme_HasReleaseSections()
     {
-        var readme = File.ReadAllText(Path.Combine(RepoRoot.Find(), "README.md"));
+        var readme = File.ReadAllText(Path.Combine(RepoRoot.Find(), "docs", "DEVELOPING.md"));
         var lines = readme.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).ToList();
 
         foreach (var heading in new[]
                  {
-                     "## Controls", "## Environment variables", "## Debug keys", "## High scores", "## Install",
+                     "## Controls", "## Environment variables", "## High scores", "## Install",
                      "## Credits and licences",
                  })
         {
-            Assert.True(lines.Contains(heading), $"README.md lacks the heading '{heading}'");
+            Assert.True(lines.Contains(heading), $"docs/DEVELOPING.md lacks the heading '{heading}'");
         }
 
         foreach (var required in new[]
@@ -255,7 +255,7 @@ public class ProjectFilesTests
                      "assets/fonts/licences/",
                  })
         {
-            Assert.True(readme.Contains(required, StringComparison.Ordinal), $"README.md lacks '{required}'");
+            Assert.True(readme.Contains(required, StringComparison.Ordinal), $"docs/DEVELOPING.md lacks '{required}'");
         }
     }
 }

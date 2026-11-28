@@ -3,9 +3,9 @@ using System.Collections;
 namespace SuitShoot.Tools;
 
 /// <summary>
-/// Debug switch from the environment: SUITSHOOT_DEBUG=1 turns on the 2009 debug keys (O1, frmSuitShoot.cs:6604-6759;
-/// wired in GameScreen's KeyPress) and the FPS counter. Only the value <c>1</c> (surrounding whitespace ignored) is on; unset, empty, <c>0</c> or
-/// anything else is off.
+/// Debug switch from the environment: SUITSHOOT_DEBUG=1 only shows the 2009 FPS counter in the top bar
+/// (frmSuitShoot.cs:5879). The 2009 debug keys are removed (decision 2026-11-28). Only the value <c>1</c> (surrounding
+/// whitespace ignored) is on; unset, empty, <c>0</c> or anything else is off.
 /// </summary>
 public sealed class DebugSettings
 {

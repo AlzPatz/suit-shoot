@@ -139,7 +139,7 @@ public class ParticleTests
             bluecolour = 255.0; // :7726
             greencolour = (r.NextDouble() * (255.0 - minSecondColour)) + minSecondColour; // :7727
         }
-        // :7730, with the port's tailextensionscalefactor 0.0015 (2009: 0.00055, see README "Porting notes").
+        // :7730, with the port's tailextensionscalefactor 0.0015 (2009: 0.00055, see docs/DEVELOPING.md "Porting notes").
         double yspeed = (0.14 - ((1.0 * distance) * ((0.14 - 0.02) / MaxDistance))) + (shipYspeed * 0.0015);
         double decayspeed = 1.8 + ((1.0 * distance) * ((3.6 - 1.8) / MaxDistance)); // :7731
 
